@@ -1,5 +1,5 @@
 ARG CARTOGRAPHY_REPO=https://github.com/jimboradley/Cartography.git
-ARG CARTOGRAPHY_REF=main
+ARG CARTOGRAPHY_REF=feature/list-global-sort-mode
 
 FROM alpine:3.23 AS source
 ARG CARTOGRAPHY_REPO
