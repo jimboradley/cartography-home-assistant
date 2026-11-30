@@ -1,11 +1,15 @@
 ARG CARTOGRAPHY_REPO=https://github.com/jimboradley/Cartography.git
-ARG CARTOGRAPHY_REF=feature/compact-list-overview
+ARG CARTOGRAPHY_REF=ab7716f8706d2dd1be3b71e1af065d97f9551e10
 
 FROM alpine:3.23 AS source
 ARG CARTOGRAPHY_REPO
 ARG CARTOGRAPHY_REF
 RUN apk add --no-cache git python3 py3-pillow \
-    && git clone --depth 1 --branch "${CARTOGRAPHY_REF}" "${CARTOGRAPHY_REPO}" /src \
+    && mkdir /src \
+    && git -C /src init \
+    && git -C /src remote add origin "${CARTOGRAPHY_REPO}" \
+    && git -C /src fetch --depth 1 origin "${CARTOGRAPHY_REF}" \
+    && git -C /src checkout --detach FETCH_HEAD \
     && rm -rf /src/.git \
     && git clone --depth 1 https://github.com/jimboradley/cartography-home-assistant.git /cartography-home-assistant \
     && cp -r /cartography-home-assistant/cartography/branding /branding \
