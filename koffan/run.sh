@@ -13,8 +13,8 @@ MULTI_USER="$(jq -r '.MULTI_USER // "true"' "$OPTIONS_FILE")"
 ADMIN_USER="$(jq -r '.ADMIN_USER // "admin"' "$OPTIONS_FILE")"
 DEFAULT_LANG="$(jq -r '.DEFAULT_LANG // "en"' "$OPTIONS_FILE")"
 
-if [ "${#APP_PASSWORD}" -lt 8 ]; then
-  echo "Set APP_PASSWORD to at least 8 characters in the app Configuration tab." >&2
+if [ "${#APP_PASSWORD}" -lt 8 ] || [ "$APP_PASSWORD" = "change-me-before-start" ]; then
+  echo "Set a unique APP_PASSWORD (at least 8 characters) in the app Configuration tab before starting Koffan." >&2
   exit 1
 fi
 
