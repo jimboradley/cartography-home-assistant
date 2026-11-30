@@ -14,7 +14,7 @@ ADMIN_USER="$(jq -r '.ADMIN_USER // "admin"' "$OPTIONS_FILE")"
 DEFAULT_LANG="$(jq -r '.DEFAULT_LANG // "en"' "$OPTIONS_FILE")"
 
 if [ "${#APP_PASSWORD}" -lt 8 ] || [ "$APP_PASSWORD" = "change-me-before-start" ]; then
-  echo "Set a unique APP_PASSWORD (at least 8 characters) in the app Configuration tab before starting Koffan." >&2
+  echo "Set a unique APP_PASSWORD (at least 8 characters) in the app Configuration tab before starting Cartography." >&2
   exit 1
 fi
 
