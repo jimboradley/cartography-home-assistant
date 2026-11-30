@@ -6,7 +6,8 @@ ARG KOFFAN_REPO
 ARG KOFFAN_REF
 RUN apk add --no-cache git \
     && git clone --depth 1 --branch "${KOFFAN_REF}" "${KOFFAN_REPO}" /src \
-    && rm -rf /src/.git
+    && rm -rf /src/.git \
+    && sed -i 's/#f9a8d4/#2563eb/g' /src/tailwind.config.js
 
 FROM node:22-alpine AS css
 WORKDIR /app
