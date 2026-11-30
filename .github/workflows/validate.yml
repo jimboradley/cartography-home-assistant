@@ -4,11 +4,11 @@ on:
   push:
     branches: ["main"]
     paths:
-      - "koffan/**"
+      - "cartography/**"
       - ".github/workflows/validate.yml"
   pull_request:
     paths:
-      - "koffan/**"
+      - "cartography/**"
       - ".github/workflows/validate.yml"
   workflow_dispatch:
 
@@ -28,6 +28,6 @@ jobs:
       - name: Build Cartography app image
         uses: docker/build-push-action@v6
         with:
-          context: ./koffan
+          context: ./cartography
           platforms: linux/amd64
           push: false
