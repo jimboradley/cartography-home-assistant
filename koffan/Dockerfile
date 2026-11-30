@@ -1,9 +1,9 @@
-ARG KOFFAN_REF=v2.17.0
+ARG CARTOGRAPHY_REF=main
 
 FROM alpine:3.23 AS source
-ARG KOFFAN_REF
+ARG CARTOGRAPHY_REF
 RUN apk add --no-cache git python3 py3-pillow \
-    && git clone --depth 1 --branch "${KOFFAN_REF}" https://github.com/PanSalut/Koffan.git /src \
+    && git clone --depth 1 --branch "${CARTOGRAPHY_REF}" https://github.com/jimboradley/Cartography.git /src \
     && rm -rf /src/.git
 COPY branding /branding
 RUN python3 /branding/apply-branding.py /src
@@ -33,7 +33,7 @@ RUN apk upgrade --no-cache && \
     apk add --no-cache ca-certificates tzdata jq && \
     mkdir -p /data
 COPY --from=builder /app/shopping-list /app/shopping-list
-COPY --from=source /src/LICENSE /usr/share/licenses/koffan/LICENSE
+COPY --from=source /src/LICENSE /usr/share/licenses/cartography/LICENSE
 COPY run.sh /run.sh
 RUN chmod 755 /run.sh
 ENV APP_ENV=production
