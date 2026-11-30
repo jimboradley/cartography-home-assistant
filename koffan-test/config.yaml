@@ -1,0 +1,27 @@
+name: "Cartography Test"
+version: "0.0.1"
+slug: "koffan-test"
+description: "Temporary test instance for the upstream Koffan refresh-spinner theme fix"
+url: "https://github.com/jimboradley/Koffan/tree/fix/pull-to-refresh-theme-color"
+arch:
+  - amd64
+  - aarch64
+startup: "application"
+boot: "manual"
+init: false
+ports:
+  8080/tcp: 8081
+ports_description:
+  8080/tcp: "Cartography Test web interface (host port 8081)"
+webui: "http://[HOST]:[PORT:8080]"
+watchdog: "http://[HOST]:[PORT:8080]/login"
+options:
+  APP_PASSWORD: "change-me-before-start"
+  MULTI_USER: "true"
+  ADMIN_USER: "admin"
+  DEFAULT_LANG: "en"
+schema:
+  APP_PASSWORD: "password(8,)"
+  MULTI_USER: "str"
+  ADMIN_USER: "str"
+  DEFAULT_LANG: "str"
