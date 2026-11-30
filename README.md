@@ -8,7 +8,7 @@ Cartography keeps its own web interface, accounts, workspaces, and database. It 
 
 1. In Home Assistant, open **Settings → Apps**.
 2. Open the app-store menu and choose **Repositories**.
-3. Add `https://github.com/jimboradley/koffan-home-assistant`.
+3. Add `https://github.com/jimboradley/cartography-home-assistant`.
 4. Find **Cartography** in the app store and install it.
 5. Open the app's **Configuration** tab and set an initial administrator password (at least 8 characters).
 6. Start the app.
