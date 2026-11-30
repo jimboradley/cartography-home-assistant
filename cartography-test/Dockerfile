@@ -1,5 +1,5 @@
 ARG CARTOGRAPHY_REPO=https://github.com/jimboradley/Cartography.git
-ARG CARTOGRAPHY_REF=fix/pull-to-refresh-theme-color
+ARG CARTOGRAPHY_REF=main
 
 FROM alpine:3.23 AS source
 ARG CARTOGRAPHY_REPO
