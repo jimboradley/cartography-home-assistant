@@ -29,6 +29,7 @@ for folder in ("templates", "static", "tailwind", "test"):
                     "koffan-logo.webp": "cartography-logo.svg",
                     "Koffan Logo": "Cartography logo",
                     "Koffan Shopping List": "Cartography",
+                    "Login - Koffan": "Login - Cartography",
                 })
 
 replace_text(root / "tailwind.config.js", {"#f9a8d4": "#2563eb"})
@@ -67,7 +68,7 @@ manifest["icons"] = [
         "src": "/static/cartography-icon-512.png",
         "sizes": "512x512",
         "type": "image/png",
-        "purpose": "any maskable"
+        "purpose": "any"
     },
     {
         "src": "/static/cartography-icon.svg",
