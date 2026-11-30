@@ -16,7 +16,7 @@ ports_description:
 webui: "http://[HOST]:[PORT:8080]"
 watchdog: "http://[HOST]:[PORT:8080]/login"
 options:
-  APP_PASSWORD: ""
+  APP_PASSWORD: "change-me-before-start"
   MULTI_USER: "true"
   ADMIN_USER: "admin"
   DEFAULT_LANG: "en"
