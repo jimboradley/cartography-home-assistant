@@ -26,7 +26,7 @@ RUN VERSION=$(cat VERSION | tr -d '\n') && \
     CGO_ENABLED=1 go build -ldflags "-X shopping-list/handlers.AppVersion=$VERSION" -o shopping-list .
 
 FROM alpine:3.23
-LABEL org.opencontainers.image.source="https://github.com/jimboradley/koffan-home-assistant"
+LABEL org.opencontainers.image.source="https://github.com/jimboradley/cartography-home-assistant"
 LABEL org.opencontainers.image.description="Cartography family shopping lists"
 WORKDIR /app
 RUN apk upgrade --no-cache && \
