@@ -1,0 +1,27 @@
+name: "Koffan"
+version: "1.0.0"
+slug: "koffan"
+description: "Standalone family shopping lists, powered by Koffan"
+url: "https://github.com/PanSalut/Koffan"
+arch:
+  - amd64
+  - aarch64
+startup: "application"
+boot: "auto"
+init: false
+ports:
+  8080/tcp: 8080
+ports_description:
+  8080/tcp: "Koffan web interface"
+webui: "http://[HOST]:[PORT:8080]"
+watchdog: "http://[HOST]:[PORT:8080]/login"
+options:
+  APP_PASSWORD: ""
+  MULTI_USER: "true"
+  ADMIN_USER: "admin"
+  DEFAULT_LANG: "en"
+schema:
+  APP_PASSWORD: "password(8,)"
+  MULTI_USER: "str"
+  ADMIN_USER: "str"
+  DEFAULT_LANG: "str"
