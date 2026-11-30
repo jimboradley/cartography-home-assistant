@@ -26,8 +26,10 @@ for folder in ("templates", "static", "tailwind", "test"):
                 replace_text(path, {
                     "pink": "blue",
                     "#f9a8d4": "#2563eb",
-                    "koffan-logo.webp": "cartography-logo.svg",
+                    "koffan-logo.webp": "cartography-mark.svg",
                     "Koffan Logo": "Cartography logo",
+                    '<img src="/static/cartography-mark.svg" alt="Cartography logo" class="app-logo-home">': '<span class="flex items-center gap-2"><img src="/static/cartography-mark.svg" alt="" class="app-logo-home"><span class="text-xl font-bold tracking-tight text-stone-800 dark:text-white">Cartography</span></span>',
+                    '<img src="/static/cartography-mark.svg" alt="Cartography logo" class="h-16 mx-auto mb-4">': '<div class="flex items-center justify-center gap-3 mb-4"><img src="/static/cartography-mark.svg" alt="" class="h-12 w-12"><span class="text-2xl font-bold tracking-tight text-stone-800 dark:text-white">Cartography</span></div>',
                     "Koffan Shopping List": "Cartography",
                     "Login - Koffan": "Login - Cartography",
                 })
@@ -106,6 +108,7 @@ for old in ("koffan-logo.webp", "favicon-96.png", "icon-192.png", "icon-512.png"
 
 static = root / "static"
 shutil.copy2(Path("/branding/cartography-logo.svg"), static / "cartography-logo.svg")
+shutil.copy2(Path("/branding/cartography-mark.svg"), static / "cartography-mark.svg")
 shutil.copy2(Path("/branding/cartography-icon.svg"), static / "cartography-icon.svg")
 
 def make_icon(size: int) -> Image.Image:
@@ -118,9 +121,9 @@ def make_icon(size: int) -> Image.Image:
     draw.ellipse((int(53 * scale), int(42 * scale), int(459 * scale), int(448 * scale)), fill=blue)
     draw.polygon([(int(100 * scale), int(290 * scale)), (int(412 * scale), int(290 * scale)), (int(256 * scale), int(488 * scale))], fill=blue)
     width = max(2, int(25 * scale))
-    draw.line([(int(155 * scale), int(197 * scale)), (int(194 * scale), int(197 * scale)), (int(222 * scale), int(348 * scale)), (int(375 * scale), int(348 * scale)), (int(418 * scale), int(240 * scale)), (int(216 * scale), int(240 * scale))], fill=white, width=width, joint="curve")
+    draw.line([(int(125 * scale), int(197 * scale)), (int(164 * scale), int(197 * scale)), (int(192 * scale), int(348 * scale)), (int(345 * scale), int(348 * scale)), (int(388 * scale), int(240 * scale)), (int(186 * scale), int(240 * scale))], fill=white, width=width, joint="curve")
     wheel = max(3, int(20 * scale))
-    for x in (260, 365):
+    for x in (230, 335):
         cx, cy = int(x * scale), int(388 * scale)
         draw.ellipse((cx - wheel, cy - wheel, cx + wheel, cy + wheel), fill=white)
     return image
