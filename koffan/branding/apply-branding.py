@@ -26,6 +26,7 @@ for folder in ("templates", "static", "tailwind", "test"):
                 replace_text(path, {
                     "pink": "blue",
                     "#f9a8d4": "#2563eb",
+                    "#f472b6": "#2563eb",
                     "koffan-logo.webp": "cartography-mark.svg",
                     "Koffan Logo": "Cartography logo",
                     '<img src="/static/cartography-mark.svg" alt="Cartography logo" class="app-logo-home">': '<span class="flex items-center gap-2"><img src="/static/cartography-mark.svg" alt="" class="app-logo-home"><span class="text-xl font-bold tracking-tight text-stone-800 dark:text-white">Cartography</span></span>',
