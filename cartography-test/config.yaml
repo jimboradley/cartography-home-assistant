@@ -1,5 +1,5 @@
 name: "Cartography Test"
-version: "0.0.4"
+version: "0.0.5"
 slug: "cartography-test"
 description: "Temporary Cartography test instance"
 url: "https://github.com/jimboradley/Cartography/tree/fix/pull-to-refresh-theme-color"
