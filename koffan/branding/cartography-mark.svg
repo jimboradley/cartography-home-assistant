@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="88" height="88" viewBox="0 0 88 88" role="img" aria-label="Cartography">
+  <g transform="translate(4 4)">
+    <path d="M40 2C19 2 2 19 2 40c0 25 38 44 38 44s38-19 38-44C78 19 61 2 40 2Z" fill="#2563eb"/>
+    <path d="M20 29h7l5 27h29l8-19H31" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="38" cy="64" r="3.5" fill="#fff"/>
+    <circle cx="58" cy="64" r="3.5" fill="#fff"/>
+  </g>
+</svg>
