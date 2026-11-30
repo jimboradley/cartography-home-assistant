@@ -1,7 +1,7 @@
 ARG CARTOGRAPHY_REPO=https://github.com/jimboradley/Cartography.git
 ARG CARTOGRAPHY_REF=f7d5e5d504bdd485e003052ec7bf2117ba8021b4
 ARG CARTOGRAPHY_HA_REPO=https://github.com/jimboradley/cartography-home-assistant.git
-ARG CARTOGRAPHY_HA_REF=main
+ARG CARTOGRAPHY_HA_REF=47557dfbbf5c9e10da90ea993b1a1cf3413ed061
 
 FROM alpine:3.23 AS source
 ARG CARTOGRAPHY_REPO
@@ -38,7 +38,7 @@ COPY --from=source /src/go.mod /src/go.sum ./
 RUN go mod download
 COPY --from=source /src/ ./
 COPY --from=css /app/static/app.css ./static/app.css
-RUN VERSION=$(cat VERSION | tr -d '\n') && \
+RUN VERSION=$(cat VERSION | tr -d '\\n') && \
     CGO_ENABLED=1 go build -ldflags "-X shopping-list/handlers.AppVersion=${VERSION}" -o shopping-list .
 
 FROM alpine:3.23
