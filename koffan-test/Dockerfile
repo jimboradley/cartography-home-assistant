@@ -8,6 +8,7 @@ RUN apk add --no-cache git python3 py3-pillow \
     && git clone --depth 1 --branch "${KOFFAN_REF}" "${KOFFAN_REPO}" /src \
     && rm -rf /src/.git \
     && git clone --depth 1 https://github.com/jimboradley/koffan-home-assistant.git /cartography \
+    && cp -r /cartography/koffan/branding /branding \
     && python3 /cartography/koffan/branding/apply-branding.py /src \
     && rm -rf /cartography
 
