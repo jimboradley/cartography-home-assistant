@@ -1,0 +1,44 @@
+ARG KOFFAN_REPO=https://github.com/jimboradley/Koffan.git
+ARG KOFFAN_REF=fix/pull-to-refresh-theme-color
+
+FROM alpine:3.23 AS source
+ARG KOFFAN_REPO
+ARG KOFFAN_REF
+RUN apk add --no-cache git \
+    && git clone --depth 1 --branch "${KOFFAN_REF}" "${KOFFAN_REPO}" /src \
+    && rm -rf /src/.git
+
+FROM node:22-alpine AS css
+WORKDIR /app
+COPY --from=source /src/package.json /src/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY --from=source /src/ ./
+RUN npm run build:css
+
+FROM golang:1.26.6-alpine3.23 AS builder
+WORKDIR /app
+RUN apk add --no-cache gcc musl-dev
+COPY --from=source /src/go.mod /src/go.sum ./
+RUN go mod download
+COPY --from=source /src/ ./
+COPY --from=css /app/static/app.css ./static/app.css
+RUN VERSION=$(cat VERSION | tr -d '\n') && \
+    CGO_ENABLED=1 go build -ldflags "-X shopping-list/handlers.AppVersion=${VERSION}" -o shopping-list .
+
+FROM alpine:3.23
+LABEL org.opencontainers.image.source="https://github.com/jimboradley/Koffan"
+LABEL org.opencontainers.image.description="Temporary Koffan upstream spinner-fix test"
+WORKDIR /app
+RUN apk upgrade --no-cache && \
+    apk add --no-cache ca-certificates tzdata jq && \
+    mkdir -p /data
+COPY --from=builder /app/shopping-list /app/shopping-list
+COPY run.sh /run.sh
+RUN chmod 755 /run.sh
+ENV APP_ENV=production
+ENV PORT=8080
+ENV DB_PATH=/data/shopping.db
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+    CMD wget --no-verbose --tries=1 --spider "http://127.0.0.1:${PORT}/login" || exit 1
+ENTRYPOINT ["/run.sh"]
