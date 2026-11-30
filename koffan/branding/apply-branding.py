@@ -81,6 +81,9 @@ manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
 
 layout = root / "templates" / "layout.html"
 replace_text(layout, {
+    "height: calc(2.5rem * var(--logo-scale));": "height: calc(1.75rem * var(--logo-scale));",
+    "height: calc(3rem * var(--logo-scale));": "height: calc(2.5rem * var(--logo-scale));",
+    "height: calc(2rem * var(--logo-scale));": "height: calc(1.5rem * var(--logo-scale));",
     '<link rel="icon" type="image/png" href="/static/favicon-96.png" sizes="96x96">\n    <link rel="icon" type="image/png" href="/static/icon-192.png" sizes="192x192">\n    <link rel="icon" href="/static/favicon.ico" sizes="48x48">\n    <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">':
     '<link rel="icon" type="image/svg+xml" href="/static/cartography-icon.svg">\n    <link rel="icon" type="image/png" href="/static/cartography-icon-96.png" sizes="96x96">\n    <link rel="apple-touch-icon" href="/static/cartography-touch.png">'
 })
