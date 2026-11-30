@@ -10,7 +10,7 @@ RUN apk add --no-cache git python3 py3-pillow \
     && git clone --depth 1 https://github.com/jimboradley/cartography-home-assistant.git /cartography-home-assistant \
     && cp -r /cartography-home-assistant/cartography/branding /branding \
     && python3 /cartography-home-assistant/cartography/branding/apply-branding.py /src \
-    && rm -rf /cartography
+    && rm -rf /cartography-home-assistant
 
 FROM node:22-alpine AS css
 WORKDIR /app
