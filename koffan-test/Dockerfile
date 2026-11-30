@@ -1,13 +1,13 @@
-ARG KOFFAN_REPO=https://github.com/jimboradley/Cartography.git
-ARG KOFFAN_REF=fix/pull-to-refresh-theme-color
+ARG CARTOGRAPHY_REPO=https://github.com/jimboradley/Cartography.git
+ARG CARTOGRAPHY_REF=fix/pull-to-refresh-theme-color
 
 FROM alpine:3.23 AS source
-ARG KOFFAN_REPO
-ARG KOFFAN_REF
+ARG CARTOGRAPHY_REPO
+ARG CARTOGRAPHY_REF
 RUN apk add --no-cache git python3 py3-pillow \
-    && git clone --depth 1 --branch "${KOFFAN_REF}" "${KOFFAN_REPO}" /src \
+    && git clone --depth 1 --branch "${CARTOGRAPHY_REF}" "${CARTOGRAPHY_REPO}" /src \
     && rm -rf /src/.git \
-    && git clone --depth 1 https://github.com/jimboradley/cartography-home-assistant-home-assistant.git /cartography \
+    && git clone --depth 1 https://github.com/jimboradley/cartography-home-assistant.git /cartography-home-assistant \
     && cp -r /cartography-home-assistant/cartography/branding /branding \
     && python3 /cartography-home-assistant/cartography/branding/apply-branding.py /src \
     && rm -rf /cartography
