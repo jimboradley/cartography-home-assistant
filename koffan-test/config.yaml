@@ -1,8 +1,8 @@
 name: "Cartography Test"
 version: "0.0.4"
-slug: "koffan-test"
-description: "Temporary test instance for the upstream Koffan refresh-spinner theme fix"
-url: "https://github.com/jimboradley/Koffan/tree/fix/pull-to-refresh-theme-color"
+slug: "cartography-test"
+description: "Temporary Cartography test instance"
+url: "https://github.com/jimboradley/Cartography/tree/fix/pull-to-refresh-theme-color"
 arch:
   - amd64
   - aarch64
