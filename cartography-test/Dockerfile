@@ -15,6 +15,7 @@ RUN apk add --no-cache git python3 py3-pillow \
     && git -C /src fetch --depth 1 origin "${CARTOGRAPHY_REF}" \
     && git -C /src checkout --detach FETCH_HEAD \
     && rm -rf /src/.git \
+    && mkdir /cartography-home-assistant \
     && git -C /cartography-home-assistant init \
     && git -C /cartography-home-assistant remote add origin "${CARTOGRAPHY_HA_REPO}" \
     && git -C /cartography-home-assistant fetch --depth 1 origin "${CARTOGRAPHY_HA_REF}" \
