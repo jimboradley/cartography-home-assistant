@@ -1,13 +1,13 @@
 configuration:
   APP_PASSWORD:
     name: "Initial administrator password"
-    description: "Required before first start. At least 8 characters. Koffan uses this to create the first administrator account; changing it later does not change existing passwords."
+    description: "Required before first start. At least 8 characters. Cartography uses this to create the first administrator account; changing it later does not change existing passwords."
   MULTI_USER:
     name: "Multi-user mode"
     description: "Keep enabled so each family member can have an individual login and share lists in a workspace."
   ADMIN_USER:
     name: "Administrator username"
-    description: "Username for the first Koffan administrator account."
+    description: "Username for the first Cartography administrator account."
   DEFAULT_LANG:
     name: "Default language"
-    description: "Default language used by Koffan (for example, en)."
+    description: "Default language used by Cartography (for example, en)."
