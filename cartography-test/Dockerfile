@@ -1,5 +1,5 @@
 ARG CARTOGRAPHY_REPO=https://github.com/jimboradley/Cartography.git
-ARG CARTOGRAPHY_REF=1f157f2a58df12afaedffb4129dc13bcc242aa90
+ARG CARTOGRAPHY_REF=f7d5e5d504bdd485e003052ec7bf2117ba8021b4
 
 FROM alpine:3.23 AS source
 ARG CARTOGRAPHY_REPO
