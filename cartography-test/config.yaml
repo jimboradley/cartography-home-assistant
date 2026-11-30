@@ -1,5 +1,5 @@
 name: "Cartography Test"
-version: "0.0.26"
+version: "0.0.27"
 slug: "cartography-test"
 description: "Separate test instance of Cartography"
 url: "https://github.com/jimboradley/Cartography"
