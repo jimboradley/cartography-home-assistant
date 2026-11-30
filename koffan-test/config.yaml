@@ -10,9 +10,9 @@ startup: "application"
 boot: "manual"
 init: false
 ports:
-  8080/tcp: 8081
+  8080/tcp: 8082
 ports_description:
-  8080/tcp: "Cartography Test web interface (host port 8081)"
+  8080/tcp: "Cartography Test web interface (host port 8082)"
 webui: "http://[HOST]:[PORT:8080]"
 watchdog: "http://[HOST]:[PORT:8080]/login"
 options:
