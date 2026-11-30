@@ -2,7 +2,7 @@ ARG KOFFAN_REF=v2.17.0
 
 FROM alpine:3.23 AS source
 ARG KOFFAN_REF
-RUN apk add --no-cache git python3 \
+RUN apk add --no-cache git python3 py3-pillow \
     && git clone --depth 1 --branch "${KOFFAN_REF}" https://github.com/PanSalut/Koffan.git /src \
     && rm -rf /src/.git
 COPY branding /branding
