@@ -33,6 +33,7 @@ RUN apk upgrade --no-cache && \
     apk add --no-cache ca-certificates tzdata jq && \
     mkdir -p /data
 COPY --from=builder /app/shopping-list /app/shopping-list
+COPY --from=source /src/LICENSE /usr/share/licenses/koffan/LICENSE
 COPY run.sh /run.sh
 RUN chmod 755 /run.sh
 ENV APP_ENV=production
