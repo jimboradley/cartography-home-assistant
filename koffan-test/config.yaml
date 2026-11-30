@@ -1,5 +1,5 @@
 name: "Cartography Test"
-version: "0.0.2"
+version: "0.0.3"
 slug: "koffan-test"
 description: "Temporary test instance for the upstream Koffan refresh-spinner theme fix"
 url: "https://github.com/jimboradley/Koffan/tree/fix/pull-to-refresh-theme-color"
