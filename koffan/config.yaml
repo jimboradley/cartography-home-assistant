@@ -1,7 +1,7 @@
-name: "Koffan"
-version: "1.0.0"
+name: "Cartography"
+version: "1.1.0"
 slug: "koffan"
-description: "Standalone family shopping lists, powered by Koffan"
+description: "Blue-branded family shopping lists, powered by Koffan"
 url: "https://github.com/PanSalut/Koffan"
 arch:
   - amd64
@@ -12,7 +12,7 @@ init: false
 ports:
   8080/tcp: 8080
 ports_description:
-  8080/tcp: "Koffan web interface"
+  8080/tcp: "Cartography web interface"
 webui: "http://[HOST]:[PORT:8080]"
 watchdog: "http://[HOST]:[PORT:8080]/login"
 options:
