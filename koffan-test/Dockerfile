@@ -4,10 +4,12 @@ ARG KOFFAN_REF=fix/pull-to-refresh-theme-color
 FROM alpine:3.23 AS source
 ARG KOFFAN_REPO
 ARG KOFFAN_REF
-RUN apk add --no-cache git \
+RUN apk add --no-cache git python3 py3-pillow \
     && git clone --depth 1 --branch "${KOFFAN_REF}" "${KOFFAN_REPO}" /src \
     && rm -rf /src/.git \
-    && sed -i 's/#f9a8d4/#2563eb/g' /src/tailwind.config.js
+    && git clone --depth 1 https://github.com/jimboradley/koffan-home-assistant.git /cartography \
+    && python3 /cartography/koffan/branding/apply-branding.py /src \
+    && rm -rf /cartography
 
 FROM node:22-alpine AS css
 WORKDIR /app
@@ -28,7 +30,7 @@ RUN VERSION=$(cat VERSION | tr -d '\n') && \
 
 FROM alpine:3.23
 LABEL org.opencontainers.image.source="https://github.com/jimboradley/Koffan"
-LABEL org.opencontainers.image.description="Temporary Koffan upstream spinner-fix test"
+LABEL org.opencontainers.image.description="Temporary Cartography-branded upstream spinner-fix test"
 WORKDIR /app
 RUN apk upgrade --no-cache && \
     apk add --no-cache ca-certificates tzdata jq && \
