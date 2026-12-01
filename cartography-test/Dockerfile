@@ -1,9 +1,13 @@
 ARG CARTOGRAPHY_REPO=https://github.com/jimboradley/Cartography.git
 ARG CARTOGRAPHY_REF=f7d5e5d504bdd485e003052ec7bf2117ba8021b4
+ARG CARTOGRAPHY_HA_REPO=https://github.com/jimboradley/cartography-home-assistant.git
+ARG CARTOGRAPHY_HA_REF=47557dfbbf5c9e10da90ea993b1a1cf3413ed061
 
 FROM alpine:3.23 AS source
 ARG CARTOGRAPHY_REPO
 ARG CARTOGRAPHY_REF
+ARG CARTOGRAPHY_HA_REPO
+ARG CARTOGRAPHY_HA_REF
 RUN apk add --no-cache git python3 py3-pillow \
     && mkdir /src \
     && git -C /src init \
@@ -11,7 +15,11 @@ RUN apk add --no-cache git python3 py3-pillow \
     && git -C /src fetch --depth 1 origin "${CARTOGRAPHY_REF}" \
     && git -C /src checkout --detach FETCH_HEAD \
     && rm -rf /src/.git \
-    && git clone --depth 1 https://github.com/jimboradley/cartography-home-assistant.git /cartography-home-assistant \
+    && mkdir /cartography-home-assistant \
+    && git -C /cartography-home-assistant init \
+    && git -C /cartography-home-assistant remote add origin "${CARTOGRAPHY_HA_REPO}" \
+    && git -C /cartography-home-assistant fetch --depth 1 origin "${CARTOGRAPHY_HA_REF}" \
+    && git -C /cartography-home-assistant checkout --detach FETCH_HEAD \
     && cp -r /cartography-home-assistant/cartography/branding /branding \
     && python3 /cartography-home-assistant/cartography/branding/apply-branding.py /src \
     && rm -rf /cartography-home-assistant
@@ -30,7 +38,7 @@ COPY --from=source /src/go.mod /src/go.sum ./
 RUN go mod download
 COPY --from=source /src/ ./
 COPY --from=css /app/static/app.css ./static/app.css
-RUN VERSION=$(cat VERSION | tr -d '\n') && \
+RUN VERSION=$(cat VERSION | tr -d '\\n') && \
     CGO_ENABLED=1 go build -ldflags "-X shopping-list/handlers.AppVersion=${VERSION}" -o shopping-list .
 
 FROM alpine:3.23
