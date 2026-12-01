@@ -3,7 +3,11 @@ ARG CARTOGRAPHY_REF=decdbc1f3e74d316de4d29a3c6f925ba166413c7
 FROM alpine:3.23 AS source
 ARG CARTOGRAPHY_REF
 RUN apk add --no-cache git python3 py3-pillow \
-    && git clone --depth 1 --branch "${CARTOGRAPHY_REF}" https://github.com/jimboradley/Cartography.git /src \
+    && mkdir /src \
+    && git -C /src init \
+    && git -C /src remote add origin https://github.com/jimboradley/Cartography.git \
+    && git -C /src fetch --depth 1 origin "${CARTOGRAPHY_REF}" \
+    && git -C /src checkout --detach FETCH_HEAD \
     && rm -rf /src/.git
 COPY branding /branding
 RUN python3 /branding/apply-branding.py /src
