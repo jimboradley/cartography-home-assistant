@@ -1,4 +1,4 @@
-ARG CARTOGRAPHY_REF=4bc9c0cfacfe5de09551dc8542bd8006e6bbb51e
+ARG CARTOGRAPHY_REF=c810223bb4b5b0b710e86ebf50cf31886cfa4554
 
 FROM alpine:3.23 AS source
 ARG CARTOGRAPHY_REF
@@ -26,7 +26,7 @@ COPY --from=source /src/go.mod /src/go.sum ./
 RUN go mod download
 COPY --from=source /src/ ./
 COPY --from=css /app/static/app.css ./static/app.css
-RUN VERSION=$(cat VERSION | tr -d '\n') && \
+RUN VERSION=$(cat VERSION | tr -d '\\n') && \
     CGO_ENABLED=1 go build -ldflags "-X shopping-list/handlers.AppVersion=$VERSION" -o shopping-list .
 
 FROM alpine:3.23
