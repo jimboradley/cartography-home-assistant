@@ -26,7 +26,8 @@ COPY --from=source /src/go.mod /src/go.sum ./
 RUN go mod download
 COPY --from=source /src/ ./
 COPY --from=css /app/static/app.css ./static/app.css
-RUN VERSION=$(cat VERSION | tr -d '\\n') && \
+RUN --mount=type=cache,id=cartography-production-go-build,target=/root/.cache/go-build \
+    VERSION=$(cat VERSION | tr -d '\\n') && \
     CGO_ENABLED=1 go build -ldflags "-X shopping-list/handlers.AppVersion=$VERSION" -o shopping-list .
 
 FROM alpine:3.23
