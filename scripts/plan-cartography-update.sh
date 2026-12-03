@@ -9,13 +9,15 @@
 #   CARTOGRAPHY_REPO   owner/name of the application repository (default: jimboradley/Cartography)
 #   GH_TOKEN           token for HA_REPO API calls (optional locally if gh is logged in)
 #   CARTOGRAPHY_TOKEN  token for CARTOGRAPHY_REPO API calls (default: GH_TOKEN)
+#   FORCE              "true" to ignore closed PRs for this commit (an open PR for
+#                      it still means nothing to do)
 #
 # Update PRs use the branch auto/cartography-<full SHA>, so each branch name
 # identifies its Cartography commit exactly. Rules:
 # - Nothing to do when main already pins the commit, or the commit does not
 #   descend from the current pin (never move the pin backwards or sideways).
 # - Nothing to do when a PR for this commit already exists, open or closed.
-#   A closed one was a person's decision; delete its branch to allow a retry.
+#   A closed one was a person's decision; reopen it, or run with FORCE=true.
 # - Nothing to do when an open update PR pins a commit that is not an ancestor
 #   of this one (that PR is newer or on another line of history).
 # - Otherwise open a PR; open update PRs for ancestor commits are superseded.
@@ -29,8 +31,11 @@ set -euo pipefail
 sha=$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')
 root="${2:-$(cd "$(dirname "$0")/.." && pwd)}"
 ha_repo="${HA_REPO:-${GITHUB_REPOSITORY:-jimboradley/cartography-home-assistant}}"
+export HA_REPO="$ha_repo"
+force="${FORCE:-false}"
 cartography_repo="${CARTOGRAPHY_REPO:-jimboradley/Cartography}"
 prefix="auto/cartography-"
+export UPDATE_PREFIX="$prefix"
 branch="${prefix}${sha}"
 
 if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
@@ -65,14 +70,16 @@ if [[ "$(behind_by "$current" "$sha")" != "0" ]]; then
 fi
 
 prs=$(gh api --paginate "repos/${ha_repo}/pulls?state=all&base=main&per_page=100" \
-  --jq ".[] | select(.head.repo.full_name == \"${ha_repo}\" and (.head.ref | startswith(\"${prefix}\")))
-              | {number, state, ref: .head.ref, url: .html_url}" | jq -s '.')
+  --jq '.[] | select(.head.repo.full_name == env.HA_REPO and (.head.ref | startswith(env.UPDATE_PREFIX)))
+              | {number, state, ref: .head.ref, url: .html_url}' | jq -s '.')
 
-existing=$(jq -r --arg b "$branch" '[.[] | select(.ref == $b)][0] // empty | "\(.state) \(.url)"' <<<"$prs")
-if [[ -n "$existing" ]]; then
-  hint=""
-  [[ "$existing" == closed* ]] && hint="; delete its branch to prepare it again"
-  result false "a pull request for ${sha} already exists (${existing})${hint}"
+open_pr=$(jq -r --arg b "$branch" '[.[] | select(.ref == $b and .state == "open")][0] // empty | .url' <<<"$prs")
+if [[ -n "$open_pr" ]]; then
+  result false "an open pull request for ${sha} already exists (${open_pr})"
+fi
+closed_pr=$(jq -r --arg b "$branch" '[.[] | select(.ref == $b and .state != "open")][0] // empty | .url' <<<"$prs")
+if [[ -n "$closed_pr" && "$force" != "true" ]]; then
+  result false "a pull request for ${sha} was closed (${closed_pr}); reopen it, or run the workflow manually with force to prepare it again"
 fi
 
 while IFS=$'\t' read -r number ref; do

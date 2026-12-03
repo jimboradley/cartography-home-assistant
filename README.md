@@ -48,11 +48,12 @@ The production image builds from the Cartography application fork and applies th
 `.github/workflows/prepare-update.yml` prepares, but never merges, a pull request that moves the production add-on to a newer Cartography commit. It:
 
 1. Takes a Cartography commit SHA from one of three places: a manual run (**Actions → Prepare Cartography add-on update → Run workflow**), a `repository_dispatch` event of type `cartography-main-green` (`client_payload.sha`), or the current head of Cartography `main` for the daily schedule and for manual runs without a SHA.
-2. Checks through the GitHub API (`scripts/verify-cartography-commit.sh`) that the commit is on Cartography `main` and that its required GitHub Actions checks succeeded: `Go, JavaScript, and CSS checks`, `Docker and browser smoke tests`, and `Home Assistant test add-on build and smoke test`. If those checks are queued, running, or not created yet, a scheduled run skips quietly and a later run picks the commit up.
+2. Checks through the GitHub API (`scripts/verify-cartography-commit.sh`) that the commit is on Cartography `main` and that its required GitHub Actions checks succeeded: `Go, JavaScript, and CSS checks`, `Docker and browser smoke tests`, and `Home Assistant test add-on build and smoke test`. If those checks are queued or running, or not created yet while the commit's `ci.yml` push run is still queued or running, a scheduled run skips quietly and a later run picks the commit up. If that run finished without creating every required check (for example it was cancelled), or a commit older than an hour has no run at all, the commit counts as failed and the workflow run fails visibly.
 3. Decides with `scripts/plan-cartography-update.sh` whether a PR is needed. Each update PR uses the branch `auto/cartography-<full 40-character SHA>`. The run does nothing when:
    - `main` already pins the commit.
    - The commit does not descend from the current pin.
-   - A PR for that commit already exists. If a person closed it, delete its branch to allow a retry.
+   - An open PR for that commit already exists.
+   - A person closed the PR for that commit. To retry, reopen that PR, or run the workflow manually with **force** checked. Force ignores closed PRs only and still never opens a second PR next to an open one.
    - An open update PR pins a commit that is not an ancestor of this one.
 
    A leftover branch with no PR, for example after a failed run, is rebuilt from `main`. If opening the PR fails, the workflow deletes the branch it pushed so the next run can retry.

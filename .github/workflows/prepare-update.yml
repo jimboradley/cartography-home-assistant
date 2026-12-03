@@ -21,6 +21,11 @@ on:
         description: "Full 40-character Cartography commit SHA (empty = current main head)"
         required: false
         default: ""
+      force:
+        description: "Prepare it again even if a person closed its earlier PR (never duplicates an open PR)"
+        type: boolean
+        required: false
+        default: false
   repository_dispatch:
     types: [cartography-main-green]
 
@@ -107,6 +112,7 @@ jobs:
           GH_TOKEN: ${{ secrets.HA_UPDATE_TOKEN || github.token }}
           CARTOGRAPHY_TOKEN: ${{ github.token }}
           HA_REPO: ${{ github.repository }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.force == 'true' }}
           SHA: ${{ steps.resolve.outputs.sha }}
         run: |
           plan=$(scripts/plan-cartography-update.sh "$SHA")
