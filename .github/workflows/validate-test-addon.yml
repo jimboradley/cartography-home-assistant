@@ -24,12 +24,19 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
       - name: Build Cartography Test image
-        run: |
-          docker build \
-            --file cartography-test/Dockerfile \
-            --tag cartography-test:ci \
-            ./cartography-test
+        uses: docker/build-push-action@v6
+        with:
+          context: ./cartography-test
+          file: ./cartography-test/Dockerfile
+          push: false
+          load: true
+          tags: cartography-test:ci
+          cache-from: type=gha,scope=cartography-test-addon
+          cache-to: type=gha,scope=cartography-test-addon,mode=max,ignore-error=true
 
       - name: Smoke-test Cartography Test image
         run: scripts/smoke-test-addon.sh cartography-test:ci cartography-test 8082
