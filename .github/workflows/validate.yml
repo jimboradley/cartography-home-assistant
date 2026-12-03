@@ -6,61 +6,38 @@ on:
     paths:
       - "cartography/**"
       - "scripts/smoke-test-addon.sh"
+      - ".github/actions/validate-addon/action.yml"
       - ".github/workflows/validate.yml"
+      - ".github/workflows/validate-test-addon.yml"
   pull_request:
     paths:
       - "cartography/**"
       - "scripts/smoke-test-addon.sh"
+      - ".github/actions/validate-addon/action.yml"
       - ".github/workflows/validate.yml"
+      - ".github/workflows/validate-test-addon.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  build:
+  build-production-addon:
+    name: Build and smoke-test production add-on
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Set up Docker Buildx
-        id: buildx
-        uses: docker/setup-buildx-action@v3
-
-      # Keep compiler cache reuse across pinned Cartography source revisions.
-      - name: Cache Go compiler data
-        id: go-build-cache
-        uses: actions/cache@v4
-        with:
-          path: cache-mount-production
-          key: ${{ runner.os }}-go-build-production-${{ hashFiles('cartography/Dockerfile') }}
-          restore-keys: |
-            ${{ runner.os }}-go-build-production-
-
-      - name: Restore Go compiler cache into BuildKit
-        uses: reproducible-containers/buildkit-cache-dance@5422eac04292c961a382e0f584ea0f03ad9da723 # v3.4.0
-        with:
-          builder: ${{ steps.buildx.outputs.name }}
-          cache-dir: cache-mount-production
-          dockerfile: cartography/Dockerfile
-
-      - name: Build Cartography app image
-        uses: docker/build-push-action@v6
+      - name: Validate production add-on
+        uses: ./.github/actions/validate-addon
         with:
           context: ./cartography
-          # Only the runner's native architecture, so the image can be loaded
-          # into the local Docker engine and started below.
-          platforms: linux/amd64
-          push: false
-          load: true
-          tags: cartography:ci
-          cache-from: type=gha,scope=cartography-addon
-          cache-to: type=gha,scope=cartography-addon,mode=max,ignore-error=true
-
-      - name: Smoke-test Cartography app image
-        run: scripts/smoke-test-addon.sh cartography:ci cartography-ci 8080
-
-      - name: Remove smoke-test container
-        if: always()
-        run: docker rm --force cartography-ci || true
+          dockerfile: ./cartography/Dockerfile
+          image: cartography:ci
+          container: cartography-ci
+          host-port: "8080"
+          cache-dir: cache-mount-production
+          cache-key: ${{ runner.os }}-go-build-production-${{ hashFiles('cartography/Dockerfile') }}
+          cache-restore-prefix: ${{ runner.os }}-go-build-production-
+          build-cache-scope: cartography-addon
