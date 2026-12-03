@@ -5,10 +5,12 @@ on:
     branches: ["main"]
     paths:
       - "cartography/**"
+      - "scripts/smoke-test-addon.sh"
       - ".github/workflows/validate.yml"
   pull_request:
     paths:
       - "cartography/**"
+      - "scripts/smoke-test-addon.sh"
       - ".github/workflows/validate.yml"
   workflow_dispatch:
 
@@ -29,5 +31,16 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: ./cartography
+          # Only the runner's native architecture, so the image can be loaded
+          # into the local Docker engine and started below.
           platforms: linux/amd64
           push: false
+          load: true
+          tags: cartography:ci
+
+      - name: Smoke-test Cartography app image
+        run: scripts/smoke-test-addon.sh cartography:ci cartography-ci 8080
+
+      - name: Remove smoke-test container
+        if: always()
+        run: docker rm --force cartography-ci || true
