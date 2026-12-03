@@ -1,0 +1,69 @@
+name: Validate Cartography add-on image
+description: Build and smoke-test one independently validated Cartography add-on image
+
+inputs:
+  context:
+    description: Docker build context
+    required: true
+  dockerfile:
+    description: Dockerfile path
+    required: true
+  image:
+    description: Local image tag
+    required: true
+  container:
+    description: Smoke-test container name
+    required: true
+  host-port:
+    description: Host port used by the smoke test
+    required: true
+  cache-dir:
+    description: Persistent directory used for the Go compiler cache
+    required: true
+  cache-key:
+    description: Exact actions/cache key for the Go compiler cache
+    required: true
+  cache-restore-prefix:
+    description: Prefix used to restore an earlier Go compiler cache
+    required: true
+  build-cache-scope:
+    description: Isolated BuildKit GitHub Actions cache scope
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Docker Buildx
+      id: buildx
+      uses: docker/setup-buildx-action@v3
+
+    - name: Cache Go compiler data
+      uses: actions/cache@v4
+      with:
+        path: ${{ inputs.cache-dir }}
+        key: ${{ inputs.cache-key }}
+        restore-keys: |
+          ${{ inputs.cache-restore-prefix }}
+
+    - name: Restore Go compiler cache into BuildKit
+      uses: reproducible-containers/buildkit-cache-dance@5422eac04292c961a382e0f584ea0f03ad9da723 # v3.4.0
+      with:
+        builder: ${{ steps.buildx.outputs.name }}
+        cache-dir: ${{ inputs.cache-dir }}
+        dockerfile: ${{ inputs.dockerfile }}
+
+    - name: Build add-on image
+      uses: docker/build-push-action@v6
+      with:
+        context: ${{ inputs.context }}
+        file: ${{ inputs.dockerfile }}
+        platforms: linux/amd64
+        push: false
+        load: true
+        tags: ${{ inputs.image }}
+        cache-from: type=gha,scope=${{ inputs.build-cache-scope }}
+        cache-to: type=gha,scope=${{ inputs.build-cache-scope }},mode=max,ignore-error=true
+
+    - name: Smoke-test add-on image
+      shell: bash
+      run: scripts/smoke-test-addon.sh "${{ inputs.image }}" "${{ inputs.container }}" "${{ inputs.host-port }}"
