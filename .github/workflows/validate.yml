@@ -37,6 +37,8 @@ jobs:
           push: false
           load: true
           tags: cartography:ci
+          cache-from: type=gha,scope=cartography-addon
+          cache-to: type=gha,scope=cartography-addon,mode=max,ignore-error=true
 
       - name: Smoke-test Cartography app image
         run: scripts/smoke-test-addon.sh cartography:ci cartography-ci 8080
