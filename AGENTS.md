@@ -18,7 +18,7 @@
 
 ## Source pinning and image builds
 
-- The production add-on currently builds from the Cartography application repository's `main` branch.
+- The production add-on builds from the exact Cartography commit in `ARG CARTOGRAPHY_REF` in `cartography/Dockerfile`. Each change of that pin goes with a patch bump of `version` in `cartography/config.yaml`; `scripts/pin-cartography.sh` makes both changes, and `.github/workflows/prepare-update.yml` opens PRs with them (see README).
 - The test add-on uses an explicit `CARTOGRAPHY_REF` so a test image can be reproduced.
 - When preparing a test build for a particular application change, use that exact application commit SHA.
 - Update the test add-on version deliberately when changing its pinned application revision.
