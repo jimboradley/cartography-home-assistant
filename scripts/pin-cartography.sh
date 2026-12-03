@@ -12,7 +12,7 @@
 # so that a workflow can append them to $GITHUB_OUTPUT.
 set -euo pipefail
 
-sha="${1:-}"
+sha=$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')
 root="${2:-$(cd "$(dirname "$0")/.." && pwd)}"
 dockerfile="$root/cartography/Dockerfile"
 config="$root/cartography/config.yaml"
@@ -45,10 +45,19 @@ if [[ "$old_ref" == "$sha" ]]; then
 fi
 
 IFS=. read -r major minor patch <<<"$old_version"
-new_version="${major}.${minor}.$((patch + 1))"
+new_version="${major}.${minor}.$((10#$patch + 1))"
 
-sed -i -E "s/^ARG CARTOGRAPHY_REF=[0-9a-f]{40}$/ARG CARTOGRAPHY_REF=${sha}/" "$dockerfile"
-sed -i -E "s/^version: \"[0-9]+\.[0-9]+\.[0-9]+\"$/version: \"${new_version}\"/" "$config"
+# Build both new files first and replace the originals only when both succeeded,
+# so a failure cannot leave the pin and the version out of step.
+tmp_dockerfile=$(mktemp)
+tmp_config=$(mktemp)
+trap 'rm -f "$tmp_dockerfile" "$tmp_config"' EXIT
+sed -E "s/^ARG CARTOGRAPHY_REF=[0-9a-f]{40}$/ARG CARTOGRAPHY_REF=${sha}/" "$dockerfile" >"$tmp_dockerfile"
+sed -E "s/^version: \"[0-9]+\.[0-9]+\.[0-9]+\"$/version: \"${new_version}\"/" "$config" >"$tmp_config"
+grep -qx "ARG CARTOGRAPHY_REF=${sha}" "$tmp_dockerfile"
+grep -qx "version: \"${new_version}\"" "$tmp_config"
+cat "$tmp_dockerfile" >"$dockerfile"
+cat "$tmp_config" >"$config"
 
 printf 'old_ref=%s\nnew_ref=%s\nold_version=%s\nnew_version=%s\nchanged=true\n' \
   "$old_ref" "$sha" "$old_version" "$new_version"

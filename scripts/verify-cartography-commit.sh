@@ -12,11 +12,13 @@
 #   REQUIRED_CHECKS      newline-separated check names that must have succeeded
 #                        (default: the Cartography main branch's required checks)
 #
-# Exit codes: 0 ready, 2 bad input, 3 not on the branch, 4 checks pending,
-#             5 checks failed or missing.
+# Exit codes: 0 ready, 2 bad input, 3 not on the branch,
+#             4 checks pending (queued, in progress, or not created yet: CI jobs
+#               that depend on other jobs only appear once those finish),
+#             5 a required check completed without success.
 set -euo pipefail
 
-sha="${1:-}"
+sha=$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')
 repo="${CARTOGRAPHY_REPO:-jimboradley/Cartography}"
 branch="${CARTOGRAPHY_BRANCH:-main}"
 default_checks=$'Go, JavaScript, and CSS checks\nDocker and browser smoke tests\nHome Assistant test add-on build and smoke test'
@@ -35,14 +37,14 @@ if [[ "$behind_by" != "0" ]]; then
 fi
 
 runs=$(gh api --paginate "repos/${repo}/commits/${sha}/check-runs?filter=latest&per_page=100" \
-  --jq '.check_runs[] | {name, status, conclusion}' | jq -s '.')
+  --jq '.check_runs[] | select(.app.slug == "github-actions") | {name, status, conclusion}' | jq -s '.')
 
 pending=0
 failed=0
 while IFS= read -r check; do
   [[ -z "$check" ]] && continue
   result=$(jq -r --arg name "$check" \
-    '[.[] | select(.name == $name)] | if length == 0 then "missing"
+    '[.[] | select(.name == $name)] | if length == 0 then "pending"
      elif .[0].status != "completed" then "pending"
      else .[0].conclusion end' <<<"$runs")
   echo "${check}: ${result}"
