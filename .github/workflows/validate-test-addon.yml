@@ -28,6 +28,7 @@ jobs:
         id: buildx
         uses: docker/setup-buildx-action@v3
 
+      # Keep compiler cache reuse across pinned Cartography source revisions.
       - name: Cache Go compiler data
         id: go-build-cache
         uses: actions/cache@v4
