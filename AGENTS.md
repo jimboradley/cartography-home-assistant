@@ -37,8 +37,9 @@ For changes to an add-on definition, Dockerfile, startup script, or branding bui
 
 The repository workflows provide the baseline checks:
 
-- `.github/workflows/validate.yml` builds the production add-on image.
-- `.github/workflows/validate-test-addon.yml` builds and starts the test add-on.
+- `.github/workflows/validate.yml` builds the production add-on image and smoke-tests it.
+- `.github/workflows/validate-test-addon.yml` builds and smoke-tests the test add-on.
+- Both run `scripts/smoke-test-addon.sh IMAGE [CONTAINER_NAME] [HOST_PORT]`, which starts the image with a disposable `/data/options.json`, waits for the health check, checks that unauthenticated requests are redirected to `/login`, that a wrong password is refused and valid credentials reach the app, and that the container stops on SIGTERM. Run it locally against a built image with a unique container name and host port.
 
 Report exactly which checks ran. A successful image build alone does not prove that the add-on starts correctly.
 
