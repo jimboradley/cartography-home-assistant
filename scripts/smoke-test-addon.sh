@@ -28,17 +28,31 @@ APP_PASSWORD="ci-$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')"
 
 WORK_DIR="$(mktemp -d)"
 COOKIES="${WORK_DIR}/cookies.txt"
+# ID of the container this run started. Cleanup only ever touches this ID, so a
+# pre-existing container that happens to share NAME is never logged or removed.
+CONTAINER_ID=""
 
 log() { printf '[smoke] %s\n' "$*"; }
 fail() { printf '[smoke] FAIL: %s\n' "$*" >&2; exit 1; }
 
+# Run curl against the app; report a FAIL (rather than exiting with curl's bare
+# status) when the request itself fails, e.g. the connection is refused.
+request() {
+  local out
+  out="$(curl --silent --show-error --max-time 15 "$@" 2>&1)" ||
+    fail "request to the app failed: ${out:-curl exited without output}"
+  printf '%s\n' "$out"
+}
+
 cleanup() {
   local status=$?
-  if [ "$status" -ne 0 ]; then
-    log "Container logs for ${NAME}:"
-    docker logs "$NAME" 2>&1 || true
+  if [ -n "$CONTAINER_ID" ]; then
+    if [ "$status" -ne 0 ]; then
+      log "Container logs for ${NAME} (${CONTAINER_ID:0:12}):"
+      docker logs "$CONTAINER_ID" 2>&1 || true
+    fi
+    docker rm --force "$CONTAINER_ID" >/dev/null 2>&1 || true
   fi
-  docker rm --force "$NAME" >/dev/null 2>&1 || true
   rm -rf "$WORK_DIR"
   exit "$status"
 }
@@ -52,18 +66,18 @@ chmod 644 "${WORK_DIR}/options.json"
 log "Starting ${IMAGE} as ${NAME} on ${BASE_URL}"
 # The image's own HEALTHCHECK command is kept; only its interval is shortened
 # so readiness is detected quickly.
-docker run --detach \
+CONTAINER_ID="$(docker run --detach \
   --name "$NAME" \
   --publish "127.0.0.1:${PORT}:8080" \
   --volume "${WORK_DIR}/options.json:/data/options.json:ro" \
   --health-interval 2s \
   --health-start-period 5s \
-  "$IMAGE" >/dev/null
+  "$IMAGE")" || fail "docker run failed (is the name ${NAME} or port ${PORT} already in use?)"
 
 # --- Readiness ---------------------------------------------------------------
 deadline=$((SECONDS + READY_TIMEOUT))
 while :; do
-  state="$(docker inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$NAME")"
+  state="$(docker inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$CONTAINER_ID")"
   case "$state" in
     "running healthy") break ;;
     running\ *) ;;
@@ -76,23 +90,25 @@ while :; do
 done
 log "Container is running and healthy"
 
-code="$(curl --silent --output /dev/null --write-out '%{http_code}' "${BASE_URL}/login")"
+code="$(request --output /dev/null --write-out '%{http_code}' "${BASE_URL}/login")"
 [ "$code" = "200" ] || fail "GET /login returned ${code}, expected 200"
 log "GET /login -> 200"
 
 # --- Unauthenticated access is rejected --------------------------------------
-read -r code location < <(curl --silent --output /dev/null \
-  --write-out '%{http_code} %{redirect_url}\n' "${BASE_URL}/")
+response="$(request --output /dev/null \
+  --write-out '%{http_code} %{redirect_url}\n' "${BASE_URL}/")"
+read -r code location <<<"$response"
 case "$code" in 301|302|303|307) ;; *) fail "unauthenticated GET / returned ${code}, expected a redirect to /login" ;; esac
-case "$location" in */login) ;; *) fail "unauthenticated GET / redirected to '${location}', expected /login" ;; esac
+case "$location" in */login|*/login\?*) ;; *) fail "unauthenticated GET / redirected to '${location}', expected /login" ;; esac
 log "Unauthenticated GET / -> ${code} to /login"
 
 : > "$COOKIES"
-read -r code location < <(curl --silent --output /dev/null \
+response="$(request --output /dev/null \
   --cookie-jar "$COOKIES" \
   --data-urlencode "username=${ADMIN_USER}" \
   --data-urlencode "password=not-the-${APP_PASSWORD}" \
-  --write-out '%{http_code} %{redirect_url}\n' "${BASE_URL}/login")
+  --write-out '%{http_code} %{redirect_url}\n' "${BASE_URL}/login")"
+read -r code location <<<"$response"
 case "$location" in */login\?error=*) ;; *) fail "wrong-password login redirected to '${location}' (status ${code}), expected /login?error=..." ;; esac
 if grep -q $'\tsession\t' "$COOKIES"; then
   fail "wrong-password login set a session cookie"
@@ -101,29 +117,44 @@ log "Wrong-password login rejected without a session"
 
 # --- Valid credentials succeed -----------------------------------------------
 : > "$COOKIES"
-read -r code location < <(curl --silent --output /dev/null \
+response="$(request --output /dev/null \
   --cookie-jar "$COOKIES" \
   --data-urlencode "username=${ADMIN_USER}" \
   --data-urlencode "password=${APP_PASSWORD}" \
-  --write-out '%{http_code} %{redirect_url}\n' "${BASE_URL}/login")
+  --write-out '%{http_code} %{redirect_url}\n' "${BASE_URL}/login")"
+read -r code location <<<"$response"
 case "$location" in */login*|"") fail "valid login returned ${code} to '${location}', expected a redirect into the app" ;; esac
 grep -q $'\tsession\t' "$COOKIES" || fail "valid login did not set a session cookie"
 log "Valid login -> ${code} with a session cookie"
 
-read -r code final_url < <(curl --silent --location --output /dev/null \
+response="$(request --location --output /dev/null \
   --cookie "$COOKIES" \
-  --write-out '%{http_code} %{url_effective}\n' "${BASE_URL}/")
+  --write-out '%{http_code} %{url_effective}\n' "${BASE_URL}/")"
+read -r code final_url <<<"$response"
 [ "$code" = "200" ] || fail "authenticated GET / returned ${code} (ended at ${final_url}), expected 200"
 case "$final_url" in */login*) fail "authenticated GET / was sent back to ${final_url}" ;; esac
 log "Authenticated GET / -> 200 at ${final_url#"${BASE_URL}"}"
 
 # --- Clean shutdown ----------------------------------------------------------
-# A container that ignores SIGTERM is killed after the timeout (exit 137).
-docker stop --time 10 "$NAME" >/dev/null
-exit_code="$(docker inspect --format '{{.State.ExitCode}}' "$NAME")"
-oom="$(docker inspect --format '{{.State.OOMKilled}}' "$NAME")"
-if [ "$exit_code" = "137" ] || [ "$oom" = "true" ]; then
-  fail "container did not stop on SIGTERM (exit code ${exit_code}, OOMKilled ${oom})"
+# The container must still be up after the checks: a crash during them would
+# otherwise look like a normal stop below.
+running="$(docker inspect --format '{{.State.Running}}' "$CONTAINER_ID")"
+[ "$running" = "true" ] || fail "container is no longer running before shutdown (exit code $(docker inspect --format '{{.State.ExitCode}}' "$CONTAINER_ID"))"
+
+docker stop --time 10 "$CONTAINER_ID" >/dev/null
+exit_code="$(docker inspect --format '{{.State.ExitCode}}' "$CONTAINER_ID")"
+oom="$(docker inspect --format '{{.State.OOMKilled}}' "$CONTAINER_ID")"
+[ "$oom" = "false" ] || fail "container was OOM-killed"
+# Accepted exit codes on SIGTERM: 0 (graceful), 143 (128+SIGTERM) and 2. The
+# app runs as PID 1 via exec in run.sh and installs no SIGTERM handler, so the
+# Go runtime's default handling ends the process with exit code 2. Anything
+# else, including 137 (SIGKILL after the stop timeout), is a failure.
+case "$exit_code" in
+  0|2|143) ;;
+  *) fail "container did not stop cleanly on SIGTERM (exit code ${exit_code})" ;;
+esac
+if docker logs "$CONTAINER_ID" 2>&1 | grep -Eq '^panic:|^goroutine [0-9]+ '; then
+  fail "container logs contain a Go panic or goroutine trace"
 fi
 log "Container stopped on SIGTERM (exit code ${exit_code})"
 
