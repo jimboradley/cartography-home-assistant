@@ -67,8 +67,3 @@ runs:
     - name: Smoke-test add-on image
       shell: bash
       run: scripts/smoke-test-addon.sh "${{ inputs.image }}" "${{ inputs.container }}" "${{ inputs.host-port }}"
-
-    - name: Remove smoke-test container
-      if: always()
-      shell: bash
-      run: docker rm --force "${{ inputs.container }}" || true
