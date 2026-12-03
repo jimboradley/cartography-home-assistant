@@ -22,8 +22,7 @@ permissions:
   contents: read
 
 jobs:
-  build-production-addon:
-    name: Build and smoke-test production add-on
+  build:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
