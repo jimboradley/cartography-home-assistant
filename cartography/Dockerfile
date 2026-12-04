@@ -11,7 +11,7 @@ RUN apk add --no-cache git python3 py3-pillow \
     && git -C /src checkout --detach FETCH_HEAD \
     && rm -rf /src/.git \
     && APP_VERSION="$(cat /src/VERSION)" \
-    && ADDON_VERSION="$(awk -F '\"' '/^version:/ {print $2}' /tmp/addon-config.yaml)" \
+    && ADDON_VERSION="$(awk -F '"' '/^version:/ {print $2}' /tmp/addon-config.yaml)" \
     && test "${APP_VERSION}" = "${ADDON_VERSION}"
 COPY branding /branding
 RUN python3 /branding/apply-branding.py /src
