@@ -1,4 +1,4 @@
-ARG CARTOGRAPHY_REF=07f2e2288656412c43e6d6cd084cd18c87fa7bc5
+ARG CARTOGRAPHY_REF=9442db28804e8e350f50f5d3d08ad2c668e7e690
 
 FROM alpine:3.23 AS source
 ARG CARTOGRAPHY_REF
@@ -11,7 +11,7 @@ RUN apk add --no-cache git python3 py3-pillow \
     && git -C /src checkout --detach FETCH_HEAD \
     && rm -rf /src/.git \
     && APP_VERSION="$(cat /src/VERSION)" \
-    && ADDON_VERSION="$(sed -n 's/^version: *"\\([^"]*\\)".*/\\1/p' /tmp/addon-config.yaml)" \
+    && ADDON_VERSION="$(awk -F '\"' '/^version:/ {print $2}' /tmp/addon-config.yaml)" \
     && test "${APP_VERSION}" = "${ADDON_VERSION}"
 COPY branding /branding
 RUN python3 /branding/apply-branding.py /src
