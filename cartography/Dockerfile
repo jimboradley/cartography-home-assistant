@@ -1,14 +1,18 @@
-ARG CARTOGRAPHY_REF=5a2374846678a26c565775ef1697f80a66245558
+ARG CARTOGRAPHY_REF=9442db28804e8e350f50f5d3d08ad2c668e7e690
 
 FROM alpine:3.23 AS source
 ARG CARTOGRAPHY_REF
+COPY config.yaml /tmp/addon-config.yaml
 RUN apk add --no-cache git python3 py3-pillow \
     && mkdir /src \
     && git -C /src init \
     && git -C /src remote add origin https://github.com/jimboradley/Cartography.git \
     && git -C /src fetch --depth 1 origin "${CARTOGRAPHY_REF}" \
     && git -C /src checkout --detach FETCH_HEAD \
-    && rm -rf /src/.git
+    && rm -rf /src/.git \
+    && APP_VERSION="$(cat /src/VERSION)" \
+    && ADDON_VERSION="$(awk -F '"' '/^version:/ {print $2}' /tmp/addon-config.yaml)" \
+    && test "${APP_VERSION}" = "${ADDON_VERSION}"
 COPY branding /branding
 RUN python3 /branding/apply-branding.py /src
 
