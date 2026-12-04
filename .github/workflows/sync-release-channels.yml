@@ -1,0 +1,112 @@
+name: Sync Cartography release channels
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+  repository_dispatch:
+    types: [cartography-main-green]
+
+concurrency:
+  group: sync-cartography-release-channels
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out Home Assistant add-on repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Check out Cartography application
+        uses: actions/checkout@v4
+        with:
+          repository: jimboradley/Cartography
+          ref: main
+          path: app
+          fetch-depth: 0
+
+      - name: Sync development and stable channels
+        id: sync
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git -C app fetch origin main --tags --force
+          MAIN_SHA="$(git -C app rev-parse origin/main)"
+          MAIN_VERSION="$(git -C app show "${MAIN_SHA}:VERSION" | tr -d '\r\n')"
+          if [[ ! "${MAIN_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Cartography main has an invalid VERSION: ${MAIN_VERSION}"
+            exit 1
+          fi
+
+          TEST_VERSION="${MAIN_VERSION}-dev.$(date -u +%Y%m%d%H%M).${MAIN_SHA:0:7}"
+          TEST_REF_LINE="ARG CARTOGRAPHY_REF=${MAIN_SHA}"
+          sed -i -E "s|^ARG CARTOGRAPHY_REF=.*$|${TEST_REF_LINE}|" cartography-test/Dockerfile
+          sed -i -E "s|^version:.*$|version: \"${TEST_VERSION}\"|" cartography-test/config.yaml
+
+          echo "test_changed=false" >> "$GITHUB_OUTPUT"
+          if ! git diff --quiet -- cartography-test/Dockerfile cartography-test/config.yaml; then
+            echo "test_changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+          # Stable follows only SemVer tags that point to commits already on main.
+          STABLE_TAG="$(git -C app tag --merged origin/main --sort=-version:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)"
+          echo "stable_changed=false" >> "$GITHUB_OUTPUT"
+          if [[ -n "${STABLE_TAG}" ]]; then
+            STABLE_VERSION="${STABLE_TAG#v}"
+            STABLE_SHA="$(git -C app rev-list -n 1 "${STABLE_TAG}")"
+            TAG_VERSION="$(git -C app show "${STABLE_TAG}:VERSION" | tr -d '\r\n')"
+            if [[ "${TAG_VERSION}" != "${STABLE_VERSION}" ]]; then
+              echo "::error::Tag ${STABLE_TAG} points to VERSION ${TAG_VERSION}; expected ${STABLE_VERSION}."
+              exit 1
+            fi
+
+            sed -i -E "s|^ARG CARTOGRAPHY_REF=.*$|ARG CARTOGRAPHY_REF=${STABLE_SHA}|" cartography/Dockerfile
+            sed -i -E "s|^version:.*$|version: \"${STABLE_VERSION}\"|" cartography/config.yaml
+            if ! git diff --quiet -- cartography/Dockerfile cartography/config.yaml; then
+              sed -i 's/stable_changed=false/stable_changed=true/' "$GITHUB_OUTPUT"
+            fi
+          fi
+
+          if ! git diff --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add cartography-test/Dockerfile cartography-test/config.yaml cartography/Dockerfile cartography/config.yaml
+            git commit -m "chore: sync Cartography release channels"
+            git push origin HEAD:main
+          fi
+
+      - name: Build and smoke-test test channel
+        if: steps.sync.outputs.test_changed == 'true'
+        uses: ./.github/actions/validate-addon
+        with:
+          context: ./cartography-test
+          dockerfile: ./cartography-test/Dockerfile
+          image: cartography-test:channel-sync
+          container: cartography-test-channel-sync
+          host-port: "8082"
+          cache-dir: cache-mount-test
+          cache-key: ${{ runner.os }}-go-build-test-${{ hashFiles('cartography-test/Dockerfile') }}
+          cache-restore-prefix: ${{ runner.os }}-go-build-test-
+          build-cache-scope: cartography-test-addon
+
+      - name: Build and smoke-test stable channel
+        if: steps.sync.outputs.stable_changed == 'true'
+        uses: ./.github/actions/validate-addon
+        with:
+          context: ./cartography
+          dockerfile: ./cartography/Dockerfile
+          image: cartography:channel-sync
+          container: cartography-stable-channel-sync
+          host-port: "8080"
+          cache-dir: cache-mount-production
+          cache-key: ${{ runner.os }}-go-build-production-${{ hashFiles('cartography/Dockerfile') }}
+          cache-restore-prefix: ${{ runner.os }}-go-build-production-
+          build-cache-scope: cartography-addon
