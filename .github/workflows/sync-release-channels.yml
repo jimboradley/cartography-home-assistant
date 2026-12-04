@@ -46,13 +46,12 @@ jobs:
             exit 1
           fi
 
-          TEST_VERSION="${MAIN_VERSION}-dev.$(date -u +%Y%m%d%H%M).${MAIN_SHA:0:7}"
-          TEST_REF_LINE="ARG CARTOGRAPHY_REF=${MAIN_SHA}"
-          sed -i -E "s|^ARG CARTOGRAPHY_REF=.*$|${TEST_REF_LINE}|" cartography-test/Dockerfile
-          sed -i -E "s|^version:.*$|version: \"${TEST_VERSION}\"|" cartography-test/config.yaml
-
           echo "test_changed=false" >> "$GITHUB_OUTPUT"
-          if ! git diff --quiet -- cartography-test/Dockerfile cartography-test/config.yaml; then
+          CURRENT_TEST_SHA="$(sed -n 's/^ARG CARTOGRAPHY_REF=//p' cartography-test/Dockerfile)"
+          if [[ "${CURRENT_TEST_SHA}" != "${MAIN_SHA}" ]]; then
+            TEST_VERSION="${MAIN_VERSION}-dev.$(date -u +%Y%m%d%H%M).${MAIN_SHA:0:7}"
+            sed -i -E "s|^ARG CARTOGRAPHY_REF=.*$|ARG CARTOGRAPHY_REF=${MAIN_SHA}|" cartography-test/Dockerfile
+            sed -i -E "s|^version:.*$|version: \"${TEST_VERSION}\"|" cartography-test/config.yaml
             echo "test_changed=true" >> "$GITHUB_OUTPUT"
           fi
 
@@ -68,9 +67,11 @@ jobs:
               exit 1
             fi
 
-            sed -i -E "s|^ARG CARTOGRAPHY_REF=.*$|ARG CARTOGRAPHY_REF=${STABLE_SHA}|" cartography/Dockerfile
-            sed -i -E "s|^version:.*$|version: \"${STABLE_VERSION}\"|" cartography/config.yaml
-            if ! git diff --quiet -- cartography/Dockerfile cartography/config.yaml; then
+            CURRENT_STABLE_SHA="$(sed -n 's/^ARG CARTOGRAPHY_REF=//p' cartography/Dockerfile)"
+            CURRENT_STABLE_VERSION="$(sed -n 's/^version: *"\(.*\)"/\1/p' cartography/config.yaml)"
+            if [[ "${CURRENT_STABLE_SHA}" != "${STABLE_SHA}" || "${CURRENT_STABLE_VERSION}" != "${STABLE_VERSION}" ]]; then
+              sed -i -E "s|^ARG CARTOGRAPHY_REF=.*$|ARG CARTOGRAPHY_REF=${STABLE_SHA}|" cartography/Dockerfile
+              sed -i -E "s|^version:.*$|version: \"${STABLE_VERSION}\"|" cartography/config.yaml
               sed -i 's/stable_changed=false/stable_changed=true/' "$GITHUB_OUTPUT"
             fi
           fi
