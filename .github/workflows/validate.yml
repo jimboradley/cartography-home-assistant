@@ -18,6 +18,12 @@ on:
       - ".github/workflows/validate-test-addon.yml"
   workflow_dispatch:
 
+# Superseded runs are canceled per workflow and PR. Push/manual runs use
+# unique groups so main-branch validation is never canceled by a later run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
