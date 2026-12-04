@@ -9,6 +9,7 @@ on:
       - ".github/actions/validate-addon/action.yml"
       - ".github/workflows/validate.yml"
       - ".github/workflows/validate-test-addon.yml"
+      - ".github/workflows/sync-release-channels.yml"
   pull_request:
     paths:
       - "cartography-test/**"
