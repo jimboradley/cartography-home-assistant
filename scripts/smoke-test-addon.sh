@@ -72,7 +72,6 @@ CONTAINER_ID="$(docker run --detach \
   --name "$NAME" \
   --publish "127.0.0.1:${PORT}:8080" \
   --volume "${DATA_DIR}:/data" \
-  --volume "${DATA_DIR}:/data" \
   --volume "${WORK_DIR}/options.json:/data/options.json:ro" \
   --health-interval 2s \
   --health-start-period 5s \
