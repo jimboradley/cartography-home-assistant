@@ -78,33 +78,8 @@ jobs:
             fi
           fi
 
-      - name: Create or update release-channel pull request
-        id: channel_pr
-        uses: peter-evans/create-pull-request@v7
-        with:
-          branch: automation/sync-cartography-release-channels
-          delete-branch: true
-          commit-message: "chore: sync Cartography release channels"
-          title: "chore: sync Cartography release channels"
-          body: |
-            Automated update of the Home Assistant add-on release channels.
-
-            - Test follows the latest commit on Cartography `main`.
-            - Stable follows the latest SemVer tag reachable from Cartography `main`.
-
-            The sync workflow builds and smoke-tests changed add-on images before opening or updating this PR. It also dispatches the repository's required validation workflows against this PR head so branch protection checks are recorded on the proposed commit.
-
-      - name: Run required validation workflows against the PR head
-        if: steps.channel_pr.outputs.pull-request-number != '' && steps.channel_pr.outputs.pull-request-operation != 'closed'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_BRANCH: ${{ steps.channel_pr.outputs.pull-request-head-branch }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          gh workflow run validate.yml --ref "${PR_BRANCH}"
-          gh workflow run validate-test-addon.yml --ref "${PR_BRANCH}"
-
+      # Do not publish a release-channel PR until every changed image has
+      # successfully built and passed its add-on smoke test.
       - name: Build and smoke-test test channel
         if: steps.sync.outputs.test_changed == 'true'
         uses: ./.github/actions/validate-addon
@@ -132,3 +107,30 @@ jobs:
           cache-key: ${{ runner.os }}-go-build-production-${{ hashFiles('cartography/Dockerfile') }}
           cache-restore-prefix: ${{ runner.os }}-go-build-production-
           build-cache-scope: cartography-addon
+
+      - name: Create or update release-channel pull request
+        id: channel_pr
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: automation/sync-cartography-release-channels
+          delete-branch: true
+          commit-message: "chore: sync Cartography release channels"
+          title: "chore: sync Cartography release channels"
+          body: |
+            Automated update of the Home Assistant add-on release channels.
+
+            - Test follows the latest commit on Cartography `main`.
+            - Stable follows the latest SemVer tag reachable from Cartography `main`.
+
+            The sync workflow builds and smoke-tests every changed add-on image before opening or updating this PR. It then dispatches the repository's required validation workflows against this PR head so branch protection checks are recorded on the proposed commit.
+
+      - name: Run required validation workflows against the PR head
+        if: steps.channel_pr.outputs.pull-request-number != '' && steps.channel_pr.outputs.pull-request-operation != 'closed'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_BRANCH: ${{ steps.channel_pr.outputs.pull-request-head-branch }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh workflow run validate.yml --ref "${PR_BRANCH}"
+          gh workflow run validate-test-addon.yml --ref "${PR_BRANCH}"
