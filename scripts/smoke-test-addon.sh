@@ -27,6 +27,8 @@ ADMIN_USER="ci-admin"
 APP_PASSWORD="ci-$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')"
 
 WORK_DIR="$(mktemp -d)"
+DATA_DIR="$WORK_DIR/data"
+mkdir -p "$DATA_DIR"
 COOKIES="${WORK_DIR}/cookies.txt"
 # ID of the container this run started. Cleanup only ever touches this ID, so a
 # pre-existing container that happens to share NAME is never logged or removed.
@@ -69,6 +71,8 @@ log "Starting ${IMAGE} as ${NAME} on ${BASE_URL}"
 CONTAINER_ID="$(docker run --detach \
   --name "$NAME" \
   --publish "127.0.0.1:${PORT}:8080" \
+  --volume "${DATA_DIR}:/data" \
+  --volume "${DATA_DIR}:/data" \
   --volume "${WORK_DIR}/options.json:/data/options.json:ro" \
   --health-interval 2s \
   --health-start-period 5s \
@@ -134,6 +138,61 @@ read -r code final_url <<<"$response"
 [ "$code" = "200" ] || fail "authenticated GET / returned ${code} (ended at ${final_url}), expected 200"
 case "$final_url" in */login*) fail "authenticated GET / was sent back to ${final_url}" ;; esac
 log "Authenticated GET / -> 200 at ${final_url#"${BASE_URL}"}"
+
+# --- Password changes survive add-on restarts -------------------------------
+# /data is persistent across Home Assistant add-on restarts and updates.
+NEW_PASSWORD="ci-new-$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
+UPDATED_APP_PASSWORD="ci-bootstrap-$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
+response="$(request --cookie "$COOKIES" --cookie-jar "$COOKIES" \
+  --data-urlencode "current_password=$APP_PASSWORD" \
+  --data-urlencode "new_password=$NEW_PASSWORD" \
+  --output /dev/null --write-out '%{http_code} %{redirect_url}\n' \
+  "$BASE_URL/account/password")"
+read -r code location <<<"$response"
+case "$location" in */workspaces\?notice=password_changed) ;; *) fail "password change returned $code to '$location'" ;; esac
+log "In-app password change committed"
+
+docker stop --time 10 "$CONTAINER_ID" >/dev/null
+printf '{"APP_PASSWORD":"%s","MULTI_USER":"true","ADMIN_USER":"%s","DEFAULT_LANG":"en"}\n' \
+  "$UPDATED_APP_PASSWORD" "$ADMIN_USER" > "$WORK_DIR/options.json"
+docker start "$CONTAINER_ID" >/dev/null
+
+deadline=$((SECONDS + READY_TIMEOUT))
+while :; do
+  state="$(docker inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$CONTAINER_ID")"
+  case "$state" in
+    "running healthy") break ;;
+    running\ *) ;;
+    *) fail "container did not restart cleanly (state: $state)" ;;
+  esac
+  if [ "$SECONDS" -ge "$deadline" ]; then
+    fail "container did not become healthy after restart within $READY_TIMEOUT seconds"
+  fi
+  sleep 2
+done
+log "Container restarted with the same persistent /data volume"
+
+: > "$COOKIES"
+response="$(request --output /dev/null --cookie-jar "$COOKIES" \
+  --data-urlencode "username=$ADMIN_USER" \
+  --data-urlencode "password=$APP_PASSWORD" \
+  --write-out '%{http_code} %{redirect_url}\n' "$BASE_URL/login")"
+read -r code location <<<"$response"
+case "$location" in */login\?error=*) ;; *) fail "old password was accepted after restart" ;; esac
+if grep -q 'session' "$COOKIES"; then
+  fail "old password set a session cookie after restart"
+fi
+log "Old password rejected after restart"
+
+: > "$COOKIES"
+response="$(request --output /dev/null --cookie-jar "$COOKIES" \
+  --data-urlencode "username=$ADMIN_USER" \
+  --data-urlencode "password=$NEW_PASSWORD" \
+  --write-out '%{http_code} %{redirect_url}\n' "$BASE_URL/login")"
+read -r code location <<<"$response"
+case "$location" in */login*|"") fail "new password was rejected after restart" ;; esac
+grep -q 'session' "$COOKIES" || fail "new password login did not set a session cookie"
+log "New password accepted; changed APP_PASSWORD did not override it"
 
 # --- Clean shutdown ----------------------------------------------------------
 # The container must still be up after the checks: a crash during them would
