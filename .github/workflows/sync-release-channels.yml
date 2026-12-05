@@ -12,7 +12,9 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
+  actions: write
   contents: write
+  pull-requests: write
 
 jobs:
   sync:
@@ -68,21 +70,40 @@ jobs:
             fi
 
             CURRENT_STABLE_SHA="$(sed -n 's/^ARG CARTOGRAPHY_REF=//p' cartography/Dockerfile)"
-            CURRENT_STABLE_VERSION="$(sed -n 's/^version: *"\(.*\)"/\1/p' cartography/config.yaml)"
+            CURRENT_STABLE_VERSION="$(sed -n 's/^version: *\"\(.*\)\"/\1/p' cartography/config.yaml)"
             if [[ "${CURRENT_STABLE_SHA}" != "${STABLE_SHA}" || "${CURRENT_STABLE_VERSION}" != "${STABLE_VERSION}" ]]; then
               sed -i -E "s|^ARG CARTOGRAPHY_REF=.*$|ARG CARTOGRAPHY_REF=${STABLE_SHA}|" cartography/Dockerfile
               sed -i -E "s|^version:.*$|version: \"${STABLE_VERSION}\"|" cartography/config.yaml
-              sed -i 's/stable_changed=false/stable_changed=true/' "$GITHUB_OUTPUT"
+              echo "stable_changed=true" >> "$GITHUB_OUTPUT"
             fi
           fi
 
-          if ! git diff --quiet; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add cartography-test/Dockerfile cartography-test/config.yaml cartography/Dockerfile cartography/config.yaml
-            git commit -m "chore: sync Cartography release channels"
-            git push origin HEAD:main
-          fi
+      - name: Create or update release-channel pull request
+        id: channel_pr
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: automation/sync-cartography-release-channels
+          delete-branch: true
+          commit-message: "chore: sync Cartography release channels"
+          title: "chore: sync Cartography release channels"
+          body: |
+            Automated update of the Home Assistant add-on release channels.
+
+            - Test follows the latest commit on Cartography `main`.
+            - Stable follows the latest SemVer tag reachable from Cartography `main`.
+
+            The sync workflow builds and smoke-tests changed add-on images before opening or updating this PR. It also dispatches the repository's required validation workflows against this PR head so branch protection checks are recorded on the proposed commit.
+
+      - name: Run required validation workflows against the PR head
+        if: steps.channel_pr.outputs.pull-request-number != '' && steps.channel_pr.outputs.pull-request-operation != 'closed'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_BRANCH: ${{ steps.channel_pr.outputs.pull-request-head-branch }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh workflow run validate.yml --ref "${PR_BRANCH}"
+          gh workflow run validate-test-addon.yml --ref "${PR_BRANCH}"
 
       - name: Build and smoke-test test channel
         if: steps.sync.outputs.test_changed == 'true'
