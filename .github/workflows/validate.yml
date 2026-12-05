@@ -20,6 +20,8 @@ on:
       - ".github/workflows/sync-release-channels.yml"
   workflow_dispatch:
 
+# Include release-channel workflow edits in PR validation so changes to the
+# automation itself receive the production image check during bootstrap.
 # Superseded runs are canceled per workflow and PR. Push/manual runs use
 # unique groups so main-branch validation is never canceled by a later run.
 concurrency:
