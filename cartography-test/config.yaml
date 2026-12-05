@@ -1,5 +1,5 @@
 name: "Cartography Test"
-version: "0.0.37"
+version: "0.1.0-dev.202612051700.b163e84"
 slug: "cartography-test"
 description: "Separate test instance of Cartography"
 url: "https://github.com/jimboradley/Cartography"
