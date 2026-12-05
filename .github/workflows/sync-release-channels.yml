@@ -70,7 +70,7 @@ jobs:
             fi
 
             CURRENT_STABLE_SHA="$(sed -n 's/^ARG CARTOGRAPHY_REF=//p' cartography/Dockerfile)"
-            CURRENT_STABLE_VERSION="$(sed -n 's/^version: *\"\(.*\)\"/\1/p' cartography/config.yaml)"
+            CURRENT_STABLE_VERSION="$(awk -F '"' '/^version:/ {print $2}' cartography/config.yaml)"
             if [[ "${CURRENT_STABLE_SHA}" != "${STABLE_SHA}" || "${CURRENT_STABLE_VERSION}" != "${STABLE_VERSION}" ]]; then
               sed -i -E "s|^ARG CARTOGRAPHY_REF=.*$|ARG CARTOGRAPHY_REF=${STABLE_SHA}|" cartography/Dockerfile
               sed -i -E "s|^version:.*$|version: \"${STABLE_VERSION}\"|" cartography/config.yaml
