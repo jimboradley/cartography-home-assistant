@@ -14,7 +14,7 @@ ports:
 ports_description:
   8080/tcp: "Cartography web interface"
 webui: "http://[HOST]:[PORT:8080]"
-watchdog: "http://[HOST]:[PORT:8080]/login"
+watchdog: "http://[HOST]:[PORT:8080]/health"
 options:
   APP_PASSWORD: "change-me-before-start"
   MULTI_USER: "true"
