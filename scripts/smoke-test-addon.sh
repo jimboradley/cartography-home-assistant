@@ -34,6 +34,9 @@ COOKIES="${WORK_DIR}/cookies.txt"
 # pre-existing container that happens to share NAME is never logged or removed.
 CONTAINER_ID=""
 
+log() { printf '[smoke] %s\n' "$*"; }
+fail() { printf '[smoke] FAIL: %s\n' "$*" >&2; exit 1; }
+
 # Keep both add-on definitions aligned with the upstream health contract.
 for dockerfile in cartography/Dockerfile cartography-test/Dockerfile; do
   grep -Fq 'http://127.0.0.1:${PORT}/health' "$dockerfile" ||
@@ -50,8 +53,6 @@ for config in cartography/config.yaml cartography-test/config.yaml; do
   fi
 done
 
-log() { printf '[smoke] %s\n' "$*"; }
-fail() { printf '[smoke] FAIL: %s\n' "$*" >&2; exit 1; }
 
 # Run curl against the app; report a FAIL (rather than exiting with curl's bare
 # status) when the request itself fails, e.g. the connection is refused.
