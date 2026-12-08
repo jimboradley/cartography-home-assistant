@@ -37,6 +37,23 @@ CONTAINER_ID=""
 log() { printf '[smoke] %s\n' "$*"; }
 fail() { printf '[smoke] FAIL: %s\n' "$*" >&2; exit 1; }
 
+# Keep both add-on definitions aligned with the upstream health contract.
+for dockerfile in cartography/Dockerfile cartography-test/Dockerfile; do
+  grep -Fq 'http://127.0.0.1:${PORT}/health' "$dockerfile" ||
+    fail "${dockerfile} does not use /health for its Docker health check"
+  if grep -Fq '127.0.0.1:${PORT}/login' "$dockerfile"; then
+    fail "${dockerfile} still probes /login for its Docker health check"
+  fi
+done
+for config in cartography/config.yaml cartography-test/config.yaml; do
+  grep -Eq '^watchdog: .*\/health"$' "$config" ||
+    fail "${config} does not point the Home Assistant watchdog at /health"
+  if grep -Eq '^watchdog: .*\/login"$' "$config"; then
+    fail "${config} still points the Home Assistant watchdog at /login"
+  fi
+done
+
+
 # Run curl against the app; report a FAIL (rather than exiting with curl's bare
 # status) when the request itself fails, e.g. the connection is refused.
 request() {
@@ -92,6 +109,14 @@ while :; do
   sleep 2
 done
 log "Container is running and healthy"
+
+health_headers="${WORK_DIR}/health-headers.txt"
+code="$(request --dump-header "$health_headers" --output /dev/null --write-out '%{http_code}' "$BASE_URL/health")"
+[ "$code" = "200" ] || fail "GET /health returned ${code}, expected 200"
+if grep -Eiq '^Set-Cookie:.*session' "$health_headers"; then
+  fail "GET /health unexpectedly set a session cookie"
+fi
+log "GET /health -> 200 without a session cookie"
 
 code="$(request --output /dev/null --write-out '%{http_code}' "${BASE_URL}/login")"
 [ "$code" = "200" ] || fail "GET /login returned ${code}, expected 200"

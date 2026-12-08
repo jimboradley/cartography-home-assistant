@@ -1,4 +1,4 @@
-ARG CARTOGRAPHY_REF=9442db28804e8e350f50f5d3d08ad2c668e7e690
+ARG CARTOGRAPHY_REF=1b6e53bf676b77b48f31518db62f731dfe22dce1
 
 FROM alpine:3.23 AS source
 ARG CARTOGRAPHY_REF
@@ -50,5 +50,5 @@ ENV PORT=8080
 ENV DB_PATH=/data/shopping.db
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-    CMD wget --no-verbose --tries=1 --spider "http://127.0.0.1:${PORT}/login" || exit 1
+    CMD wget --no-verbose --tries=1 --spider "http://127.0.0.1:${PORT}/health" || exit 1
 ENTRYPOINT ["/run.sh"]
