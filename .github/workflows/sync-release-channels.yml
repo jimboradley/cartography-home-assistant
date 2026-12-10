@@ -113,6 +113,11 @@ jobs:
         uses: peter-evans/create-pull-request@v7
         with:
           token: ${{ secrets.CARTOGRAPHY_SYNC_TOKEN }}
+          add-paths: |
+            cartography-test/Dockerfile
+            cartography-test/config.yaml
+            cartography/Dockerfile
+            cartography/config.yaml
           branch: automation/sync-cartography-release-channels
           delete-branch: true
           commit-message: "chore: sync Cartography release channels"
