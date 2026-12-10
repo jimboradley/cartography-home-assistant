@@ -112,6 +112,7 @@ jobs:
         id: channel_pr
         uses: peter-evans/create-pull-request@v7
         with:
+          token: ${{ secrets.CARTOGRAPHY_SYNC_TOKEN }}
           branch: automation/sync-cartography-release-channels
           delete-branch: true
           commit-message: "chore: sync Cartography release channels"
@@ -127,7 +128,7 @@ jobs:
       - name: Run required validation workflows against the PR head
         if: steps.channel_pr.outputs.pull-request-number != '' && steps.channel_pr.outputs.pull-request-operation != 'closed'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.CARTOGRAPHY_SYNC_TOKEN }}
           PR_BRANCH: ${{ steps.channel_pr.outputs.pull-request-head-branch }}
         shell: bash
         run: |
