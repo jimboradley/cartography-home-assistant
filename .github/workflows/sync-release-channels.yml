@@ -108,6 +108,46 @@ jobs:
           cache-restore-prefix: ${{ runner.os }}-go-build-production-
           build-cache-scope: cartography-addon
 
+      # The cache-dance action exports its cache in a post-job hook. Keep
+      # create-pull-request in a separate job because it resets the workspace
+      # and would otherwise delete cache-dance's temporary scratch directory.
+      - name: Upload validated release-channel files
+        uses: actions/upload-artifact@v4
+        with:
+          name: cartography-release-channel-files
+          path: |
+            cartography-test/Dockerfile
+            cartography-test/config.yaml
+            cartography/Dockerfile
+            cartography/config.yaml
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: sync
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out Home Assistant add-on repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Download validated release-channel files
+        uses: actions/download-artifact@v4
+        with:
+          name: cartography-release-channel-files
+          path: ./channel-sync-artifact
+
+      - name: Apply validated release-channel files
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp channel-sync-artifact/cartography-test/Dockerfile cartography-test/Dockerfile
+          cp channel-sync-artifact/cartography-test/config.yaml cartography-test/config.yaml
+          cp channel-sync-artifact/cartography/Dockerfile cartography/Dockerfile
+          cp channel-sync-artifact/cartography/config.yaml cartography/config.yaml
+
       - name: Create or update release-channel pull request
         id: channel_pr
         uses: peter-evans/create-pull-request@v7
@@ -134,7 +174,7 @@ jobs:
         if: steps.channel_pr.outputs.pull-request-number != '' && steps.channel_pr.outputs.pull-request-operation != 'closed'
         env:
           GH_TOKEN: ${{ secrets.CARTOGRAPHY_SYNC_TOKEN }}
-          PR_BRANCH: ${{ steps.channel_pr.outputs.pull-request-head-branch }}
+          PR_BRANCH: automation/sync-cartography-release-channels
         shell: bash
         run: |
           set -euo pipefail
