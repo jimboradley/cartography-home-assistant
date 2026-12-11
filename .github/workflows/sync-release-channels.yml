@@ -22,7 +22,7 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     env:
-      HAS_UPDATE_TOKEN: ${{ secrets.HA_UPDATE_TOKEN != '' }}
+      HAS_UPDATE_TOKEN: ${{ secrets.CARTOGRAPHY_SYNC_TOKEN != '' }}
     steps:
       - name: Check out Home Assistant add-on repository
         id: ha
@@ -30,9 +30,9 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-          # HA_UPDATE_TOKEN is an expiring, repo-scoped PAT owned by an admin.
+          # CARTOGRAPHY_SYNC_TOKEN is an expiring, repo-scoped PAT owned by an admin.
           # It is used only for the direct test-channel commit to protected main.
-          token: ${{ secrets.HA_UPDATE_TOKEN || github.token }}
+          token: ${{ secrets.CARTOGRAPHY_SYNC_TOKEN || github.token }}
 
       - name: Check out Cartography application
         id: app
@@ -188,7 +188,7 @@ jobs:
       - name: Explain why automatic test deployment was skipped
         if: steps.test.outputs.changed == 'true' && env.HAS_UPDATE_TOKEN != 'true'
         run: |
-          echo "::warning::Test image passed its smoke test but was not published. Configure the HA_UPDATE_TOKEN repository secret (repo-scoped Contents: Read and write token owned by an administrator who can bypass main-branch protection) to enable direct test-channel updates."
+          echo "::warning::Test image passed its smoke test but was not published. Configure the CARTOGRAPHY_SYNC_TOKEN repository secret (repo-scoped Contents: Read and write token owned by an administrator who can bypass main-branch protection) to enable direct test-channel updates."
 
       # Stable is deliberately independent of upstream main CI. A broken
       # development head must not block an already-tagged stable release.
