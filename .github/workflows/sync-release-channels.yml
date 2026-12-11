@@ -51,7 +51,13 @@ jobs:
           echo "test_changed=false" >> "$GITHUB_OUTPUT"
           CURRENT_TEST_SHA="$(sed -n 's/^ARG CARTOGRAPHY_REF=//p' cartography-test/Dockerfile)"
           if [[ "${CURRENT_TEST_SHA}" != "${MAIN_SHA}" ]]; then
-            TEST_VERSION="${MAIN_VERSION}-dev.$(date -u +%Y%m%d%H%M).${MAIN_SHA:0:7}"
+            TEST_PATCH="$(date -u +%Y%m%d%H%M%S)"
+            CURRENT_TEST_VERSION="$(awk -F '"' '/^version:/ {print $2}' cartography-test/config.yaml)"
+            CURRENT_TEST_PATCH="${CURRENT_TEST_VERSION##*.}"
+            if [[ "${CURRENT_TEST_PATCH}" =~ ^[0-9]+$ ]] && (( TEST_PATCH <= CURRENT_TEST_PATCH )); then
+              TEST_PATCH=$((CURRENT_TEST_PATCH + 1))
+            fi
+            TEST_VERSION="${MAIN_VERSION%.*}.${TEST_PATCH}"
             sed -i -E "s|^ARG CARTOGRAPHY_REF=.*$|ARG CARTOGRAPHY_REF=${MAIN_SHA}|" cartography-test/Dockerfile
             sed -i -E "s|^version:.*$|version: \"${TEST_VERSION}\"|" cartography-test/config.yaml
             echo "test_changed=true" >> "$GITHUB_OUTPUT"
