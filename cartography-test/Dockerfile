@@ -1,5 +1,5 @@
 ARG CARTOGRAPHY_REPO=https://github.com/jimboradley/Cartography.git
-ARG CARTOGRAPHY_REF=1b6e53bf676b77b48f31518db62f731dfe22dce1
+ARG CARTOGRAPHY_REF=5926d6e8f1e7d72b21f23d4be8d617a7fed9cd1a
 ARG CARTOGRAPHY_HA_REPO=https://github.com/jimboradley/cartography-home-assistant.git
 ARG CARTOGRAPHY_HA_REF=47557dfbbf5c9e10da90ea993b1a1cf3413ed061
 
