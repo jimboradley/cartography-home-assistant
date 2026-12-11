@@ -115,13 +115,15 @@ jobs:
           fi
           if [[ "$PENDING" == 1 ]]; then
             echo "::notice::Cartography CI is not complete for ${MAIN_SHA}; a later five-minute run will retry."
-            echo "ready=false" >> "$GITHUB_OUTPUT"
+            { echo "ready=false"; } >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          echo "ready=true" >> "$GITHUB_OUTPUT"
-          echo "sha=${MAIN_SHA}" >> "$GITHUB_OUTPUT"
-          echo "version=${MAIN_VERSION}" >> "$GITHUB_OUTPUT"
+          {
+            echo "ready=true"
+            echo "sha=${MAIN_SHA}"
+            echo "version=${MAIN_VERSION}"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Prepare test channel pin
         id: test
@@ -255,7 +257,7 @@ jobs:
         if: always() && steps.stable_pr.outputs.pull-request-number != '' && steps.stable_pr.outputs.pull-request-operation != 'closed'
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_BRANCH: ${{ steps.stable_pr.outputs.pull-request-head-branch }}
+          PR_BRANCH: ${{ steps.stable_pr.outputs.pull-request-branch }}
         shell: bash
         run: |
           set -euo pipefail
