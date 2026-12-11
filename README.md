@@ -43,6 +43,16 @@ Cartography's installable PWA and full offline page-load support require HTTPS w
 
 The production image builds from the Cartography application fork and applies the Cartography branding assets during the image build. The Home Assistant add-on slug is `cartography`.
 
+### Automated release channels
+
+The **Cartography Test** add-on tracks the latest commit on Cartography `main`, but publishes it only after the three required upstream CI checks pass and the test add-on image builds and passes its smoke test. A new test version uses standard SemVer with a timestamp-derived patch number, monotonically incremented when necessary so Home Assistant recognizes each update. When the `HA_UPDATE_TOKEN` secret is configured, the workflow commits the test pin directly to this repository's `main`; it does not open an update PR. Without the secret, it builds and smoke-tests but warns that publication was skipped.
+
+The **production Cartography** add-on tracks the latest SemVer release tag reachable from Cartography `main` and continues to use a reviewed update PR. Stable release processing is independent of the development-head CI gate, so a failing upstream `main` does not block a valid tagged stable release.
+
+Direct test-channel publishing requires the `HA_UPDATE_TOKEN` Actions secret in this repository. Set it to a short-lived fine-grained personal access token limited to this repository with **Contents: Read and write**. The token must belong to an administrator who can bypass the current `main` branch protection; do not enable administrator enforcement unless an explicit bypass is configured for the publishing identity. The workflow uses this token only for the test-channel commit.
+
+The optional `HA_DISPATCH_TOKEN` in the Cartography application repository can trigger the HA workflow immediately after upstream CI succeeds. Without it, the HA workflow's five-minute schedule discovers the new commit.
+
 ## License and attribution
 
 Cartography is a derivative of Koffan by Artur Witoś ([PanSalut](https://github.com/PanSalut/Koffan)). The upstream MIT License with Commons Clause is retained. The Commons Clause restriction remains in force; this is not an unrestricted MIT-only project. See [LICENSE](https://github.com/jimboradley/Cartography/blob/main/LICENSE) in the application repository.

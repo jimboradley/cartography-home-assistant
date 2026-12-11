@@ -1,5 +1,7 @@
 name: Sync Cartography release channels
 
+# Test follows green Cartography main automatically. Stable follows SemVer tags
+# and remains behind a reviewed pull request.
 on:
   schedule:
     - cron: "*/5 * * * *"
@@ -19,14 +21,21 @@ permissions:
 jobs:
   sync:
     runs-on: ubuntu-latest
+    env:
+      HAS_UPDATE_TOKEN: ${{ secrets.CARTOGRAPHY_SYNC_TOKEN != '' }}
     steps:
       - name: Check out Home Assistant add-on repository
+        id: ha
         uses: actions/checkout@v4
         with:
           ref: main
           fetch-depth: 0
+          # CARTOGRAPHY_SYNC_TOKEN is an expiring, repo-scoped PAT owned by an admin.
+          # It is used only for the direct test-channel commit to protected main.
+          token: ${{ secrets.CARTOGRAPHY_SYNC_TOKEN || github.token }}
 
       - name: Check out Cartography application
+        id: app
         uses: actions/checkout@v4
         with:
           repository: jimboradley/Cartography
@@ -34,12 +43,13 @@ jobs:
           path: app
           fetch-depth: 0
 
-      - name: Sync development and stable channels
-        id: sync
+      - name: Resolve upstream commit and check CI
+        id: upstream
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-
           git -C app fetch origin main --tags --force
           MAIN_SHA="$(git -C app rev-parse origin/main)"
           MAIN_VERSION="$(git -C app show "${MAIN_SHA}:VERSION" | tr -d '\r\n')"
@@ -48,24 +58,148 @@ jobs:
             exit 1
           fi
 
-          echo "test_changed=false" >> "$GITHUB_OUTPUT"
-          CURRENT_TEST_SHA="$(sed -n 's/^ARG CARTOGRAPHY_REF=//p' cartography-test/Dockerfile)"
-          if [[ "${CURRENT_TEST_SHA}" != "${MAIN_SHA}" ]]; then
+          # Publish test only after all three required checks succeed on this SHA.
+          CHECKS="$(gh api --paginate "repos/jimboradley/Cartography/commits/${MAIN_SHA}/check-runs?filter=latest&per_page=100" --jq '[.check_runs[] | select(.app.slug == "github-actions") | {name,status,conclusion}]')"
+          REQUIRED=(
+            "Go, JavaScript, and CSS checks"
+            "Docker and browser smoke tests"
+            "Home Assistant test add-on build and smoke test"
+          )
+          PENDING=0
+          MISSING=0
+          FAILED=0
+          for name in "${REQUIRED[@]}"; do
+            result="$(jq -r --arg name "$name" '[.[] | select(.name == $name)] | if length == 0 then "missing" elif .[0].status != "completed" then "pending" else .[0].conclusion end' <<<"$CHECKS")"
+            echo "${name}: ${result}"
+            case "$result" in
+              success) ;;
+              pending) PENDING=1 ;;
+              missing) MISSING=1 ;;
+              *) FAILED=1 ;;
+            esac
+          done
+
+          if [[ "$FAILED" == 1 ]]; then
+            echo "::error::A required Cartography CI check failed for ${MAIN_SHA}; refusing to publish it."
+            exit 1
+          fi
+
+          if [[ "$MISSING" == 1 ]]; then
+            # Jobs that use 'needs' do not appear until their dependencies finish.
+            # Missing checks are pending only while the CI push run can still create them.
+            CI_RUN="$(gh api "repos/jimboradley/Cartography/actions/workflows/ci.yml/runs?head_sha=${MAIN_SHA}&event=push&per_page=1" --jq '.workflow_runs[0] // empty | [.status, (.conclusion // "none"), .html_url] | @tsv')"
+            if [[ -n "$CI_RUN" ]]; then
+              echo "Cartography ci.yml push run: ${CI_RUN}"
+              CI_STATUS="${CI_RUN%%$'\t'*}"
+              if [[ "$CI_STATUS" == "completed" ]]; then
+                FAILED=1
+              else
+                PENDING=1
+              fi
+            else
+              COMMITTED="$(gh api "repos/jimboradley/Cartography/commits/${MAIN_SHA}" --jq '.commit.committer.date')"
+              AGE_MINUTES=$(( ($(date -u +%s) - $(date -u -d "$COMMITTED" +%s)) / 60 ))
+              if (( AGE_MINUTES >= 60 )); then
+                echo "::error::No ci.yml push run exists for ${MAIN_SHA}, committed ${AGE_MINUTES} minutes ago."
+                FAILED=1
+              else
+                echo "::notice::ci.yml has not started for ${MAIN_SHA} yet (${AGE_MINUTES} minutes old)."
+                PENDING=1
+              fi
+            fi
+          fi
+
+          if [[ "$FAILED" == 1 ]]; then
+            echo "::error::Cartography CI finished without creating all required successful checks for ${MAIN_SHA}."
+            exit 1
+          fi
+          if [[ "$PENDING" == 1 ]]; then
+            echo "::notice::Cartography CI is not complete for ${MAIN_SHA}; a later five-minute run will retry."
+            { echo "ready=false"; } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          {
+            echo "ready=true"
+            echo "sha=${MAIN_SHA}"
+            echo "version=${MAIN_VERSION}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Prepare test channel pin
+        id: test
+        if: steps.upstream.outputs.ready == 'true'
+        env:
+          SHA: ${{ steps.upstream.outputs.sha }}
+          VERSION: ${{ steps.upstream.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          CURRENT_SHA="$(sed -n 's/^ARG CARTOGRAPHY_REF=//p' cartography-test/Dockerfile)"
+          echo "changed=false" >> "$GITHUB_OUTPUT"
+          if [[ "$CURRENT_SHA" != "$SHA" ]]; then
+            # Home Assistant compares SemVer. Use a timestamp as the patch number,
+            # and force it above the installed patch if multiple runs share a second.
             TEST_PATCH="$(date -u +%Y%m%d%H%M%S)"
             CURRENT_TEST_VERSION="$(awk -F '"' '/^version:/ {print $2}' cartography-test/config.yaml)"
             CURRENT_TEST_PATCH="${CURRENT_TEST_VERSION##*.}"
-            if [[ "${CURRENT_TEST_PATCH}" =~ ^[0-9]+$ ]] && (( TEST_PATCH <= CURRENT_TEST_PATCH )); then
+            if [[ "$CURRENT_TEST_PATCH" =~ ^[0-9]+$ ]] && (( TEST_PATCH <= CURRENT_TEST_PATCH )); then
               TEST_PATCH=$((CURRENT_TEST_PATCH + 1))
             fi
-            TEST_VERSION="${MAIN_VERSION%.*}.${TEST_PATCH}"
-            sed -i -E "s|^ARG CARTOGRAPHY_REF=.*$|ARG CARTOGRAPHY_REF=${MAIN_SHA}|" cartography-test/Dockerfile
+            TEST_VERSION="${VERSION%.*}.${TEST_PATCH}"
+            sed -i -E "s|^ARG CARTOGRAPHY_REF=.*$|ARG CARTOGRAPHY_REF=${SHA}|" cartography-test/Dockerfile
             sed -i -E "s|^version:.*$|version: \"${TEST_VERSION}\"|" cartography-test/config.yaml
-            echo "test_changed=true" >> "$GITHUB_OUTPUT"
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "version=${TEST_VERSION}" >> "$GITHUB_OUTPUT"
           fi
 
-          # Stable follows only SemVer tags that point to commits already on main.
+      - name: Build and smoke-test test channel
+        if: steps.test.outputs.changed == 'true'
+        uses: ./.github/actions/validate-addon
+        with:
+          context: ./cartography-test
+          dockerfile: ./cartography-test/Dockerfile
+          image: cartography-test:channel-sync
+          container: cartography-test-channel-sync
+          host-port: "8082"
+          cache-dir: cache-mount-test
+          cache-key: ${{ runner.os }}-go-build-test-${{ hashFiles('cartography-test/Dockerfile') }}
+          cache-restore-prefix: ${{ runner.os }}-go-build-test-
+          build-cache-scope: cartography-test-addon
+
+      - name: Publish test channel directly to main
+        if: steps.test.outputs.changed == 'true' && env.HAS_UPDATE_TOKEN == 'true'
+        env:
+          SHA: ${{ steps.upstream.outputs.sha }}
+          TEST_VERSION: ${{ steps.test.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add cartography-test/Dockerfile cartography-test/config.yaml
+          git commit \
+            -m "Deploy Cartography Test ${TEST_VERSION}" \
+            -m "Pin the test add-on to green Cartography commit ${SHA}." \
+            -m "Source: https://github.com/jimboradley/Cartography/commit/${SHA}"
+          # A concurrent main-branch update makes this a safe failure; the next
+          # scheduled run starts from the new main and recalculates the pin.
+          git push origin HEAD:main
+
+      - name: Explain why automatic test deployment was skipped
+        if: steps.test.outputs.changed == 'true' && env.HAS_UPDATE_TOKEN != 'true'
+        run: |
+          echo "::warning::Test image passed its smoke test but was not published. Configure the CARTOGRAPHY_SYNC_TOKEN repository secret (repo-scoped Contents: Read and write token owned by an administrator who can bypass main-branch protection) to enable direct test-channel updates."
+
+      # Stable is deliberately independent of upstream main CI. A broken
+      # development head must not block an already-tagged stable release.
+      - name: Resolve latest stable Cartography release
+        id: stable
+        if: always() && steps.ha.outcome == 'success' && steps.app.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
           STABLE_TAG="$(git -C app tag --merged origin/main --sort=-version:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)"
-          echo "stable_changed=false" >> "$GITHUB_OUTPUT"
+          echo "changed=false" >> "$GITHUB_OUTPUT"
           if [[ -n "${STABLE_TAG}" ]]; then
             STABLE_VERSION="${STABLE_TAG#v}"
             STABLE_SHA="$(git -C app rev-list -n 1 "${STABLE_TAG}")"
@@ -80,28 +214,13 @@ jobs:
             if [[ "${CURRENT_STABLE_SHA}" != "${STABLE_SHA}" || "${CURRENT_STABLE_VERSION}" != "${STABLE_VERSION}" ]]; then
               sed -i -E "s|^ARG CARTOGRAPHY_REF=.*$|ARG CARTOGRAPHY_REF=${STABLE_SHA}|" cartography/Dockerfile
               sed -i -E "s|^version:.*$|version: \"${STABLE_VERSION}\"|" cartography/config.yaml
-              echo "stable_changed=true" >> "$GITHUB_OUTPUT"
+              echo "changed=true" >> "$GITHUB_OUTPUT"
             fi
           fi
 
-      # Do not publish a release-channel PR until every changed image has
-      # successfully built and passed its add-on smoke test.
-      - name: Build and smoke-test test channel
-        if: steps.sync.outputs.test_changed == 'true'
-        uses: ./.github/actions/validate-addon
-        with:
-          context: ./cartography-test
-          dockerfile: ./cartography-test/Dockerfile
-          image: cartography-test:channel-sync
-          container: cartography-test-channel-sync
-          host-port: "8082"
-          cache-dir: cache-mount-test
-          cache-key: ${{ runner.os }}-go-build-test-${{ hashFiles('cartography-test/Dockerfile') }}
-          cache-restore-prefix: ${{ runner.os }}-go-build-test-
-          build-cache-scope: cartography-test-addon
-
       - name: Build and smoke-test stable channel
-        if: steps.sync.outputs.stable_changed == 'true'
+        id: validate_stable
+        if: always() && steps.stable.outputs.changed == 'true'
         uses: ./.github/actions/validate-addon
         with:
           context: ./cartography
@@ -114,75 +233,32 @@ jobs:
           cache-restore-prefix: ${{ runner.os }}-go-build-production-
           build-cache-scope: cartography-addon
 
-      # The cache-dance action exports its cache in a post-job hook. Keep
-      # create-pull-request in a separate job because it resets the workspace
-      # and would otherwise delete cache-dance's temporary scratch directory.
-      - name: Upload validated release-channel files
-        uses: actions/upload-artifact@v4
-        with:
-          name: cartography-release-channel-files
-          path: |
-            cartography-test/Dockerfile
-            cartography-test/config.yaml
-            cartography/Dockerfile
-            cartography/config.yaml
-          if-no-files-found: error
-          retention-days: 1
-
-  publish:
-    needs: sync
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out Home Assistant add-on repository
-        uses: actions/checkout@v4
-        with:
-          ref: main
-          fetch-depth: 0
-
-      - name: Download validated release-channel files
-        uses: actions/download-artifact@v4
-        with:
-          name: cartography-release-channel-files
-          path: ./channel-sync-artifact
-
-      - name: Apply validated release-channel files
-        shell: bash
-        run: |
-          set -euo pipefail
-          cp channel-sync-artifact/cartography-test/Dockerfile cartography-test/Dockerfile
-          cp channel-sync-artifact/cartography-test/config.yaml cartography-test/config.yaml
-          cp channel-sync-artifact/cartography/Dockerfile cartography/Dockerfile
-          cp channel-sync-artifact/cartography/config.yaml cartography/config.yaml
-
-      - name: Create or update release-channel pull request
-        id: channel_pr
+      - name: Create or update production-only pull request
+        id: stable_pr
+        if: always() && steps.stable.outputs.changed == 'true' && steps.stable.outcome == 'success' && steps.validate_stable.outcome == 'success'
         uses: peter-evans/create-pull-request@v7
         with:
-          token: ${{ secrets.CARTOGRAPHY_SYNC_TOKEN }}
-          add-paths: |
-            cartography-test/Dockerfile
-            cartography-test/config.yaml
-            cartography/Dockerfile
-            cartography/config.yaml
-          branch: automation/sync-cartography-release-channels
+          token: ${{ github.token }}
+          add-paths: cartography/**
+          branch: automation/sync-cartography-stable-channel
           delete-branch: true
-          commit-message: "chore: sync Cartography release channels"
-          title: "chore: sync Cartography release channels"
+          commit-message: "chore: sync Cartography stable release"
+          title: "chore: sync Cartography stable release"
           body: |
-            Automated update of the Home Assistant add-on release channels.
+            Automated update of the production Cartography add-on only.
 
-            - Test follows the latest commit on Cartography `main`.
             - Stable follows the latest SemVer tag reachable from Cartography `main`.
+            - The production image was built and smoke-tested before this PR was opened.
+            - The test add-on is deployed directly to HA `main` after green upstream CI and its own smoke test; it does not use a PR.
 
-            The sync workflow builds and smoke-tests every changed add-on image before opening or updating this PR. It then dispatches the repository's required validation workflows against this PR head so branch protection checks are recorded on the proposed commit.
+            Review and merge this PR to publish the stable release.
 
-      - name: Run required validation workflows against the PR head
-        if: steps.channel_pr.outputs.pull-request-number != '' && steps.channel_pr.outputs.pull-request-operation != 'closed'
+      - name: Run production validation against the PR head
+        if: always() && steps.stable_pr.outputs.pull-request-number != '' && steps.stable_pr.outputs.pull-request-operation != 'closed'
         env:
-          GH_TOKEN: ${{ secrets.CARTOGRAPHY_SYNC_TOKEN }}
-          PR_BRANCH: automation/sync-cartography-release-channels
+          GH_TOKEN: ${{ github.token }}
+          PR_BRANCH: ${{ steps.stable_pr.outputs.pull-request-branch }}
         shell: bash
         run: |
           set -euo pipefail
           gh workflow run validate.yml --ref "${PR_BRANCH}"
-          gh workflow run validate-test-addon.yml --ref "${PR_BRANCH}"
