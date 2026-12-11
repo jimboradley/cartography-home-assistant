@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  actions: read
+  actions: write
   contents: write
   pull-requests: write
 
@@ -216,6 +216,7 @@ jobs:
           fi
 
       - name: Build and smoke-test stable channel
+        id: validate_stable
         if: always() && steps.stable.outputs.changed == 'true'
         uses: ./.github/actions/validate-addon
         with:
