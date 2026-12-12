@@ -1,5 +1,5 @@
 name: "Cartography Test"
-version: "0.1.20261211010432"
+version: "0.1.20261212063700"
 slug: "cartography-test"
 description: "Separate test instance of Cartography"
 url: "https://github.com/jimboradley/Cartography"
@@ -16,12 +16,10 @@ ports_description:
 webui: "http://[HOST]:[PORT:8080]"
 watchdog: "http://[HOST]:[PORT:8080]/health"
 options:
-  APP_PASSWORD: "change-me-before-start"
-  MULTI_USER: "true"
+  MULTI_USER: "false"
   ADMIN_USER: "admin"
   DEFAULT_LANG: "en"
 schema:
-  APP_PASSWORD: "password(8,)"
   MULTI_USER: "str"
   ADMIN_USER: "str"
   DEFAULT_LANG: "str"
