@@ -39,15 +39,15 @@ for config in cartography/config.yaml cartography-test/config.yaml; do
   if grep -Eq '^  APP_PASSWORD:' "$config"; then fail "$config still exposes APP_PASSWORD"; fi
 done
 
+STARTED_ID=""
 start() {
-  local name="$1" port="$2" data="$3" options="$4" id
+  local name="$1" port="$2" data="$3" options="$4"
   mkdir -p "$data"
-  id="$(docker run -d --name "$name" -p "127.0.0.1:${port}:8080" \
+  STARTED_ID="$(docker run -d --name "$name" -p "127.0.0.1:${port}:8080" \
     -v "${data}:/data" -v "${options}:/data/options.json:ro" \
     --health-interval 2s --health-start-period 5s "$IMAGE")" ||
     fail "could not start $name"
-  CONTAINERS+=("$id")
-  printf '%s' "$id"
+  CONTAINERS+=("$STARTED_ID")
 }
 wait_healthy() {
   local id="$1" deadline=$((SECONDS + READY_TIMEOUT)) state
@@ -104,7 +104,8 @@ FRESH_COOKIES="$WORK_DIR/fresh-cookies.txt"
 printf '{"MULTI_USER":"false","ADMIN_USER":"admin","DEFAULT_LANG":"en"}\n' > "$FRESH_OPTIONS"
 chmod 644 "$FRESH_OPTIONS"
 log "Testing fresh-install first-run setup"
-FRESH_ID="$(start "$NAME-fresh" "$PORT" "$WORK_DIR/fresh-data" "$FRESH_OPTIONS")"
+start "$NAME-fresh" "$PORT" "$WORK_DIR/fresh-data" "$FRESH_OPTIONS"
+FRESH_ID="$STARTED_ID"
 wait_healthy "$FRESH_ID"
 check_health "$FRESH_URL" "$WORK_DIR/fresh-headers"
 result="$(request -o /dev/null -w '%{http_code} %{redirect_url}\n' "$FRESH_URL/login")"
@@ -140,7 +141,8 @@ LEGACY_COOKIES="$WORK_DIR/legacy-cookies.txt"
 printf '{"APP_PASSWORD":"%s","MULTI_USER":"false","ADMIN_USER":"admin","DEFAULT_LANG":"en"}\n' "$LEGACY_PASSWORD" > "$LEGACY_OPTIONS"
 chmod 644 "$LEGACY_OPTIONS"
 log "Testing legacy APP_PASSWORD migration"
-LEGACY_ID="$(start "$NAME-legacy" "$LEGACY_PORT" "$WORK_DIR/legacy-data" "$LEGACY_OPTIONS")"
+start "$NAME-legacy" "$LEGACY_PORT" "$WORK_DIR/legacy-data" "$LEGACY_OPTIONS"
+LEGACY_ID="$STARTED_ID"
 wait_healthy "$LEGACY_ID"
 check_health "$LEGACY_URL" "$WORK_DIR/legacy-headers"
 code="$(request -o /dev/null -w '%{http_code}' "$LEGACY_URL/login")"
