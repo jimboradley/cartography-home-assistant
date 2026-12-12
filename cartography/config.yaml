@@ -16,12 +16,10 @@ ports_description:
 webui: "http://[HOST]:[PORT:8080]"
 watchdog: "http://[HOST]:[PORT:8080]/health"
 options:
-  APP_PASSWORD: "change-me-before-start"
-  MULTI_USER: "true"
+  MULTI_USER: "false"
   ADMIN_USER: "admin"
   DEFAULT_LANG: "en"
 schema:
-  APP_PASSWORD: "password(8,)"
   MULTI_USER: "str"
   ADMIN_USER: "str"
   DEFAULT_LANG: "str"
