@@ -1,6 +1,6 @@
 # Cartography for Home Assistant
 
-A self-hosted, collaborative shopping-list app for families, packaged for Home Assistant OS.
+A self-hosted, collaborative shopping-list app for families and shared households, packaged for Home Assistant OS.
 
 Cartography is based on [Koffan](https://github.com/PanSalut/Koffan), with a Cartography-maintained application fork, a blue visual identity, and a dedicated Home Assistant add-on.
 
@@ -10,20 +10,20 @@ Cartography is based on [Koffan](https://github.com/PanSalut/Koffan), with a Car
 2. Open the app-store menu and choose **Repositories**.
 3. Add `https://github.com/jimboradley/cartography-home-assistant`.
 4. Find **Cartography** in the app store and install it.
-5. Open the app's **Configuration** tab and set an initial administrator password (at least 8 characters).
-6. Start the app.
-
-Open Cartography at `http://HOME_ASSISTANT_IP:8080`.
+5. Start the app.
+6. Open Cartography at `http://HOME_ASSISTANT_IP:8080` and create the administrator password on the first-run setup screen.
 
 The add-on slug is `cartography`. Changing from the former `koffan` slug creates a new Home Assistant data directory; Home Assistant does not automatically move the old app data.
 
-## Family accounts
+## Authentication and family accounts
 
-Multi-user mode is enabled by default. The first administrator username defaults to `admin`; its initial password is the password you set in the app configuration.
+New Home Assistant installations use Cartography's in-app, single-user first-run setup. Create the initial password in Cartography itself; use the application's Settings to change it later. The password is stored in the Cartography database and remains available across add-on restarts and upgrades.
 
-After signing in, open **Manage workspaces** and create an account for each family member. Add them to the **Home** workspace so everyone shares the household's shopping lists.
+The add-on no longer exposes `APP_PASSWORD` as a configuration option. For compatibility, its startup script still passes through an `APP_PASSWORD` value if it is present in an older installation's persisted `/data/options.json`. Upstream Cartography uses that value only for its one-time legacy single-user credential migration; once a database credential exists, changing or retaining the old option cannot overwrite it.
 
-Cartography uses `APP_PASSWORD` only when creating the first administrator. Changing that app option later does not change existing account passwords. Use Cartography's account-management page to change passwords.
+Existing installations keep their persisted `MULTI_USER` setting and account database. The default for new installations is single-user mode so that the in-app first-run setup is available. Existing multi-user installations with an administrator already created continue to authenticate against their stored accounts; the legacy option is not used to change existing account passwords.
+
+Before upgrading an existing installation, make a Home Assistant backup. Do not delete or reset the add-on's data directory during this transition. If an older single-user installation's legacy password is no longer present in its persisted options, restore the old option from a backup before starting the upgraded add-on so upstream can complete its one-time migration.
 
 ## Data and backups
 
