@@ -1,4 +1,4 @@
-ARG CARTOGRAPHY_REF=d7a3b4cf5792df5a480b5882936ad2f2e52d55fb
+ARG CARTOGRAPHY_REF=56cd3d106b29614f7bcd09ebacb448251fd1aced
 
 FROM alpine:3.23 AS source
 ARG CARTOGRAPHY_REF
@@ -9,6 +9,7 @@ RUN apk add --no-cache git python3 py3-pillow \
     && git -C /src remote add origin https://github.com/jimboradley/Cartography.git \
     && git -C /src fetch --depth 1 origin "${CARTOGRAPHY_REF}" \
     && git -C /src checkout --detach FETCH_HEAD \
+    && git -C /src rev-parse HEAD > /src/.cartography-commit \
     && rm -rf /src/.git \
     && APP_VERSION="$(cat /src/VERSION)" \
     && ADDON_VERSION="$(awk -F '"' '/^version:/ {print $2}' /tmp/addon-config.yaml)" \
@@ -32,7 +33,8 @@ COPY --from=source /src/ ./
 COPY --from=css /app/static/app.css ./static/app.css
 RUN --mount=type=cache,id=cartography-production-go-build,target=/root/.cache/go-build \
     VERSION=$(cat VERSION | tr -d '\\n') && \
-    CGO_ENABLED=1 go build -ldflags "-X shopping-list/handlers.AppVersion=$VERSION" -o shopping-list .
+    GIT_COMMIT=$(cat .cartography-commit) && \
+    CGO_ENABLED=1 go build -ldflags "-X shopping-list/handlers.AppVersion=$VERSION -X shopping-list/handlers.GitCommit=$GIT_COMMIT" -o shopping-list .
 
 FROM alpine:3.23
 LABEL org.opencontainers.image.source="https://github.com/jimboradley/cartography-home-assistant"
